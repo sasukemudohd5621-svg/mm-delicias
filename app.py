@@ -15,9 +15,11 @@ Como funciona o login:
 """
 import hashlib
 import hmac
+import json
 import os
 import secrets
 import sqlite3
+import threading
 import time
 from functools import wraps
 
@@ -33,6 +35,15 @@ MAX_ERROS_IP, MAX_ERROS_TOTAL, JANELA_ERROS = 5, 20, 600  # 5 por IP / 20 no tot
 PASTA = os.path.dirname(os.path.abspath(__file__))
 
 app = Flask(__name__, static_folder=os.path.join(PASTA, "static"), static_url_path="")
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
+
+# Versão dos dados (microssegundos). Fica na memória para o app perguntar "tem novidade?"
+# sem acordar o banco. Por isso o servidor deve rodar com UM processo (gunicorn app:app).
+VERSAO = 0
+_trava = threading.Lock()
+# Cache curto das sessões (evita consultar o banco a cada pedido).
+_cache_sessoes = {}
+CACHE_S, RENOVA_S = 300, 600
 
 
 # ---------------------------------------------------------------- banco de dados
@@ -110,6 +121,7 @@ def confere_senha(senha, guardado):
 
 def iniciar():
     """Cria as tabelas e define a senha inicial (só na primeira vez)."""
+    global VERSAO
     with app.app_context():
         executa("CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, valor TEXT NOT NULL)")
         executa(
@@ -119,6 +131,10 @@ def iniciar():
             "expira_em BIGINT NOT NULL, mantido INTEGER NOT NULL)"
         )
         executa("CREATE TABLE IF NOT EXISTS tentativas (ip TEXT NOT NULL, quando BIGINT NOT NULL)")
+        executa("CREATE TABLE IF NOT EXISTS registros (colecao TEXT NOT NULL, id TEXT NOT NULL, "
+                "dados TEXT, v BIGINT NOT NULL, PRIMARY KEY (colecao, id))")
+        executa("CREATE INDEX IF NOT EXISTS idx_registros_v ON registros (v)")
+        VERSAO = um("SELECT COALESCE(MAX(v), 0) AS m FROM registros")["m"]
         inicial = os.getenv("SENHA_INICIAL")
         if not cfg_get("senha_hash") or os.getenv("RESETAR_SENHA") == "sim":
             if not inicial:
@@ -127,6 +143,7 @@ def iniciar():
                 )
             cfg_set("senha_hash", hash_senha(inicial))
             executa("DELETE FROM sessoes")  # senha nova: todo mundo precisa entrar de novo
+            _cache_sessoes.clear()
 
 
 # ---------------------------------------------------------------- utilidades
@@ -181,19 +198,31 @@ def bloqueado(ip):
     return por_ip >= MAX_ERROS_IP or total >= MAX_ERROS_TOTAL
 
 
+def limpar_cache():
+    _cache_sessoes.clear()
+
+
 def sessao_atual():
     token = request.cookies.get(COOKIE)
     if not token:
         return None
     th = hashlib.sha256(token.encode()).hexdigest()
-    s = um("SELECT * FROM sessoes WHERE token_hash = ?", (th,))
-    if not s or s["expira_em"] < agora():
-        return None
-    if agora() - s["ultimo_uso"] >= 60:  # renova no máximo 1 vez por minuto
-        s["ultimo_uso"] = agora()
-        s["expira_em"] = agora() + duracao(s["mantido"])
+    t = agora()
+    c = _cache_sessoes.get(th)
+    if c and c[1] > t and c[0]["expira_em"] >= t:
+        s = c[0]
+    else:
+        s = um("SELECT * FROM sessoes WHERE token_hash = ?", (th,))
+        if not s or s["expira_em"] < t:
+            _cache_sessoes.pop(th, None)
+            return None
+        _cache_sessoes[th] = (s, t + CACHE_S)
+    if t - s["ultimo_uso"] >= RENOVA_S:  # renova de tempos em tempos
+        s["ultimo_uso"] = t
+        s["expira_em"] = t + duracao(s["mantido"])
         executa("UPDATE sessoes SET ultimo_uso = ?, expira_em = ? WHERE id = ?",
                 (s["ultimo_uso"], s["expira_em"], s["id"]))
+        _cache_sessoes[th] = (s, t + CACHE_S)
         if s["mantido"]:
             g.renovar_cookie = token  # estende também o cookie no aparelho
     return s
@@ -279,6 +308,7 @@ def eu():
 @exige_login
 def logout():
     executa("DELETE FROM sessoes WHERE id = ?", (g.sessao["id"],))
+    limpar_cache()
     resp = jsonify(ok=True)
     resp.delete_cookie(COOKIE, path="/")
     return resp
@@ -300,6 +330,7 @@ def dispositivos():
 @exige_login
 def desconectar(sid):
     executa("DELETE FROM sessoes WHERE id = ?", (sid,))
+    limpar_cache()
     resp = jsonify(ok=True, era_este=sid == g.sessao["id"])
     if sid == g.sessao["id"]:
         resp.delete_cookie(COOKIE, path="/")
@@ -310,6 +341,7 @@ def desconectar(sid):
 @exige_login
 def sair_outros():
     executa("DELETE FROM sessoes WHERE id <> ?", (g.sessao["id"],))
+    limpar_cache()
     return jsonify(ok=True)
 
 
@@ -324,10 +356,138 @@ def trocar_senha():
         return jsonify(erro="A nova senha precisa ter pelo menos 6 caracteres."), 400
     cfg_set("senha_hash", hash_senha(nova))
     executa("DELETE FROM sessoes WHERE id <> ?", (g.sessao["id"],))  # desconecta os outros aparelhos
+    limpar_cache()
     return jsonify(ok=True)
+
+
+# ---------------------------------------------------------------- sincronização dos dados
+# Cada coleção do app (produtos, vendas, gastos...) vira "registros" com um id.
+# O aparelho envia só o que mudou; o servidor junta com o que já tem e devolve as novidades.
+COLECOES = {"produtos", "vendas", "gastos", "pessoas", "fiado", "contas", "pagas", "maq", "mesas"}
+
+
+def nova_versao():
+    global VERSAO
+    with _trava:
+        VERSAO = max(VERSAO + 1, int(time.time() * 1_000_000))
+        return VERSAO
+
+
+def _n(x):
+    try:
+        return int(x or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def mescla_subs(atual, base, novo):
+    """Junta as subdivisões (Coca, Pepsi...) somando as variações de cada aparelho."""
+    chave = lambda s: str(s.get("nome", "")).strip().lower()  # noqa: E731
+    A = {chave(s): s for s in atual}
+    B = {chave(s): s for s in base}
+    nomes_novo = {chave(s) for s in novo}
+    res = []
+    for s in novo:
+        k = chave(s)
+        if k in A and k in B:
+            qtd = max(0, _n(A[k].get("qtd")) + _n(s.get("qtd")) - _n(B[k].get("qtd")))
+        elif k in A:
+            qtd = _n(A[k].get("qtd"))
+        else:
+            qtd = _n(s.get("qtd"))
+        res.append({"nome": s.get("nome"), "qtd": qtd})
+    for k, s in A.items():  # criada por outro aparelho e ainda desconhecida deste
+        if k not in B and k not in nomes_novo:
+            res.append(s)
+    return res
+
+
+def mesclar(col, atual, base, novo):
+    """Decide o que fica salvo quando um aparelho envia uma alteração.
+
+    - Registro novo: vale o que chegou.
+    - Aparelho sem histórico (base vazia) e registro já existente: o do servidor vence.
+    - Ninguém mexeu desde que o aparelho sincronizou: vale o que chegou.
+    - Dois aparelhos mexeram ao mesmo tempo: junta campo a campo e, no estoque,
+      soma as variações (vendeu 1 aqui e 2 ali = desconta 3).
+    """
+    if atual is None:
+        return novo
+    if base is None:
+        return atual
+    if atual == base:
+        return novo
+    res = dict(atual)
+    for k in set(novo) | set(base):
+        if novo.get(k) != base.get(k):
+            res[k] = novo.get(k)
+    if col == "produtos":
+        for k in ("estoque", "pend"):
+            res[k] = max(0, _n(atual.get(k)) + _n(novo.get(k)) - _n(base.get(k)))
+        res["subs"] = mescla_subs(atual.get("subs") or [], base.get("subs") or [], novo.get("subs") or [])
+        if res["subs"]:
+            res["estoque"] = sum(_n(s.get("qtd")) for s in res["subs"])
+    return res
+
+
+@app.get("/api/versao")
+@exige_login
+def versao():
+    return jsonify(versao=VERSAO)
+
+
+@app.post("/api/sync")
+@exige_login
+def sincronizar():
+    d = request.get_json(silent=True) or {}
+    try:
+        desde = int(d.get("desde") or 0)
+    except (TypeError, ValueError):
+        return jsonify(erro="Pedido inválido."), 400
+    mud = d.get("mudancas") or []
+    if not isinstance(mud, list) or len(mud) > 20000:
+        return jsonify(erro="Pedido inválido."), 400
+    con = db()
+    try:
+        for m in mud:
+            col, rid, novo = m.get("col"), m.get("id"), m.get("dados")
+            if (col not in COLECOES or not isinstance(rid, str) or not rid or len(rid) > 300
+                    or not (novo is None or isinstance(novo, dict))):
+                con.rollback()
+                return jsonify(erro="Registro inválido."), 400
+            linha = um("SELECT dados FROM registros WHERE colecao = ? AND id = ?", (col, rid))
+            atual = json.loads(linha["dados"]) if linha and linha["dados"] is not None else None
+            if novo is None:
+                if linha is None:
+                    continue
+                resultado = None
+            else:
+                base = m.get("base")
+                resultado = mesclar(col, atual, base if isinstance(base, dict) else None, novo)
+            con.execute(
+                _sql("INSERT INTO registros (colecao, id, dados, v) VALUES (?, ?, ?, ?) "
+                     "ON CONFLICT (colecao, id) DO UPDATE SET dados = excluded.dados, v = excluded.v"),
+                (col, rid, None if resultado is None else json.dumps(resultado, ensure_ascii=False), nova_versao()),
+            )
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    linhas = todos("SELECT colecao, id, dados, v FROM registros WHERE v > ? ORDER BY v", (desde,))
+    return jsonify(versao=VERSAO, registros=[
+        {"col": l["colecao"], "id": l["id"], "v": l["v"],
+         "dados": None if l["dados"] is None else json.loads(l["dados"])}
+        for l in linhas
+    ])
 
 
 iniciar()
 
 if __name__ == "__main__":
-    app.run(debug=os.getenv("AMBIENTE") == "dev", port=int(os.getenv("PORT", "5000")))
+    # HOST=0.0.0.0 deixa outros aparelhos da mesma rede (Wi-Fi) abrirem o app.
+    # O modo de depuração só liga quando o servidor está restrito a este computador,
+    # porque ele permite executar código e não deve ficar aberto para a rede.
+    host = os.getenv("HOST", "127.0.0.1")
+    local = host in ("127.0.0.1", "localhost")
+    app.run(host=host, debug=os.getenv("AMBIENTE") == "dev" and local,
+            port=int(os.getenv("PORT", "5000")))

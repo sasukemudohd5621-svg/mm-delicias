@@ -203,6 +203,14 @@ header .b5{width:22px;height:19px;right:112px;top:40px;color:#e8438f;animation-d
 .lbox .chk input{width:22px;height:22px}
 .lbox .go{width:100%;margin-top:16px;background:var(--green);color:var(--on-green);padding:14px}
 .lbox .go:disabled{opacity:.5}
+.pw{position:relative;display:flex}
+.pw input{flex:1;min-width:0}
+.lbox .pw input{padding-right:96px}
+.pw button{position:absolute;right:6px;top:6px;bottom:6px;border:0;border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-size:14px;font-weight:600;padding:0 12px;cursor:pointer}
+.sinc{margin-left:auto;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;padding:6px}
+.sinc.ok{color:var(--ok)}.sinc.erro{color:var(--bad)}
+#modalSync{z-index:40}
+#modalSync .mbox h2{color:var(--text);font-size:22px}
 </style>
 </head>
 <body>
@@ -215,7 +223,7 @@ header .b5{width:22px;height:19px;right:112px;top:40px;color:#e8438f;animation-d
     <h1>M&amp;M Delícias</h1>
     <div class="hoje" id="hoje"></div>
   </header>
-  <div class="topo"><button class="menuBtn" id="menuBtn" aria-label="Abrir menu">☰ Menu</button><h2 id="titulo">Catálogo</h2></div>
+  <div class="topo"><button class="menuBtn" id="menuBtn" aria-label="Abrir menu">☰ Menu</button><h2 id="titulo">Catálogo</h2><button class="sinc" id="sinc" aria-label="Sincronizar agora"></button></div>
   <section class="view on" id="v-catalogo"><div class="bwrap"><input class="busca" id="bc" type="text" inputmode="search" enterkeyhint="search" placeholder="Pesquisar produto" autocomplete="off"><button class="bx" id="bcl" hidden aria-label="Limpar pesquisa">×</button></div><div class="form" style="margin-top:2px"><input id="ad" inputmode="decimal" placeholder="Adicional: valor (2,00)" autocomplete="off"><input id="adn" placeholder="Descrição (opcional)" autocomplete="off"><button class="go full" id="adb">Somar adicional</button></div><div class="chips" id="adl" style="margin-top:10px"></div><div class="area"><div class="mesas" id="mesas"></div><div class="grid" id="grid"></div></div></section>
   <section class="view" id="v-estoque"></section>
   <section class="view" id="v-registro"></section>
@@ -233,12 +241,14 @@ header .b5{width:22px;height:19px;right:112px;top:40px;color:#e8438f;animation-d
 
 <div class="login" id="login"><div class="lbox">
   <div class="hero"><svg class="sun"><use href="#sol"/></svg><svg class="bf b1" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b2" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b3" viewBox="0 0 64 56"><use href="#bf"/></svg><div class="hi">Bem-vindo ao</div><h2>M&amp;M Delícias</h2><div class="hsub">Entre com a senha para continuar.</div></div>
-  <label>Senha<input id="lsenha" type="password" autocomplete="current-password"></label>
+  <label>Senha<div class="pw"><input id="lsenha" type="password" autocomplete="current-password"><button type="button" id="lver" aria-label="Mostrar senha">Mostrar</button></div></label>
   <label>Nome deste aparelho (opcional)<input id="lnome" type="text" placeholder="Ex: Celular da Maria" autocomplete="off"></label>
   <label class="chk"><input type="checkbox" id="lmanter"> Manter login neste aparelho</label>
   <button class="go" id="lentrar">Entrar</button>
   <div class="reg" id="lmsg">Verificando...</div>
 </div></div>
+
+<div class="modal" id="modalSync" role="dialog" aria-modal="true"><div class="mbox"><h2 id="stit"></h2><p id="stxt"></p><div class="mbtns" id="sbtns" style="grid-template-columns:1fr"></div></div></div>
 
 <div class="modal" id="modalTipo" role="dialog" aria-modal="true"><div class="mbox"><h2>Tipo de gasto</h2><p id="ttxt"></p><div class="mbtns" style="grid-template-columns:1fr"><button class="go" id="tEmp">Gasto da empresa</button><button class="go" id="tPes">Gasto pessoal</button><button class="chip" id="tCan">Cancelar</button></div></div></div>
 
@@ -945,19 +955,20 @@ function renderBackup(){
 }
 
 /* Login e dispositivos (servidor) */
+const semServidor=()=>location.protocol==="file:"?"Você abriu o arquivo direto do computador. Abra pelo endereço http://localhost:5000 com o servidor ligado.":"Sem conexão com o servidor. Confira se ele está ligado e se o endereço está certo.";
 async function api(url,opts={}){
   const r=await fetch(url,{credentials:"same-origin",headers:{"Content-Type":"application/json"},method:opts.method||"GET",body:opts.body?JSON.stringify(opts.body):undefined});
   let d=null;try{d=await r.json()}catch(e){}
-  if(r.status===401&&url!=="/api/login"){$("login").hidden=false;$("lmsg").textContent="Sua sessão terminou. Entre de novo."}
+  if(r.status===401&&url!=="/api/login"){sync.ligado=false;$("login").hidden=false;$("lmsg").textContent="Sua sessão terminou. Entre de novo."}
   return {ok:r.ok,status:r.status,d};
 }
 async function iniciarSessao(){
   try{
     const r=await api("/api/eu");
-    if(r.ok){$("login").hidden=true;$("lmsg").textContent=""}
+    if(r.ok){$("login").hidden=true;$("lmsg").textContent="";iniciarSync()}
     else if(r.status!==401){$("login").hidden=false;$("lmsg").textContent="Não consegui falar com o servidor."}
     else{$("login").hidden=false;if($("lmsg").textContent==="Verificando...")$("lmsg").textContent=""}
-  }catch(e){$("login").hidden=false;$("lmsg").textContent="Sem conexão com o servidor."}
+  }catch(e){$("login").hidden=false;$("lmsg").textContent=semServidor()}
 }
 $("lnome").value=carregar("mm_nomeap","");
 $("lentrar").onclick=async()=>{
@@ -967,11 +978,15 @@ $("lentrar").onclick=async()=>{
     const r=await api("/api/login",{method:"POST",body:{senha,manter:$("lmanter").checked,nome:$("lnome").value.trim()}});
     if(!r.ok){$("lmsg").textContent=(r.d&&r.d.erro)||"Não foi possível entrar.";return}
     guardar("mm_nomeap",$("lnome").value.trim());
-    $("lsenha").value="";$("lmsg").textContent="";$("login").hidden=true;
-  }catch(e){$("lmsg").textContent="Sem conexão com o servidor."}
+    $("lsenha").value="";$("lmsg").textContent="";$("login").hidden=true;iniciarSync();
+  }catch(e){$("lmsg").textContent=semServidor()}
   finally{$("lentrar").disabled=false}
 };
 $("lsenha").onkeydown=e=>{if(e.key==="Enter")$("lentrar").click()};
+$("lver").onclick=()=>{
+  const i=$("lsenha"),ver=i.type==="password";
+  i.type=ver?"text":"password";$("lver").textContent=ver?"Ocultar":"Mostrar";$("lver").setAttribute("aria-label",ver?"Ocultar senha":"Mostrar senha");
+};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)iniciarSessao()});
 
 async function renderDisp(){
@@ -982,11 +997,12 @@ async function renderDisp(){
   v.innerHTML=`<h3>Aparelhos conectados (${r.d.dispositivos.length})</h3>`+r.d.dispositivos.map(d=>`<div class="conta${d.atual?" ok":""}"><div class="ch"><b>${esc(d.nome)} ${d.atual?'<em class="tag empresa">Este aparelho</em>':""}</b></div><div class="cs">${esc(d.tipo)} - IP ${esc(d.ip||"?")}<br>Entrou em ${dhf(d.criado_em*1000)}<br>Última atividade: ${dhf(d.ultimo_uso*1000)}<br>${d.mantido?"Login mantido (até 60 dias)":"Sem manter login (sai sozinho após 12 horas parado)"}</div>${d.atual?"":`<button class="rm" data-dx="${d.id}" data-dn="${esc(d.nome)}">Desconectar este aparelho</button>`}</div>`).join("")+`
     <div class="chips" style="margin-top:12px"><button class="chip" id="dout">Desconectar todos os outros</button><button class="chip" id="dsair">Sair deste aparelho</button></div>
     <h3>Trocar senha</h3>
-    <div class="form"><input class="full" id="sa" type="password" placeholder="Senha atual" autocomplete="current-password"><input class="full" id="sn1" type="password" placeholder="Nova senha (mínimo 6 caracteres)" autocomplete="new-password"><input class="full" id="sn2" type="password" placeholder="Repita a nova senha" autocomplete="new-password"><button class="go full" id="ss">Trocar senha</button></div>
+    <div class="form"><input class="full" id="sa" type="password" placeholder="Senha atual" autocomplete="current-password"><input class="full" id="sn1" type="password" placeholder="Nova senha (mínimo 6 caracteres)" autocomplete="new-password"><input class="full" id="sn2" type="password" placeholder="Repita a nova senha" autocomplete="new-password"><label class="full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="sver" style="width:20px;height:20px;padding:0"> Mostrar as senhas</label><button class="go full" id="ss">Trocar senha</button></div>
     <div class="reg" id="smsg2">Ao trocar a senha, todos os outros aparelhos são desconectados.</div>`;
   v.querySelectorAll("[data-dx]").forEach(b=>b.onclick=()=>confirmar(`Desconectar "${b.dataset.dn}"? Esse aparelho vai precisar entrar de novo com a senha.`,async()=>{await api("/api/dispositivos/"+b.dataset.dx,{method:"DELETE"});renderDisp()}));
   $("dout").onclick=()=>confirmar("Desconectar todos os outros aparelhos? Só este continua conectado.",async()=>{await api("/api/dispositivos/sair-outros",{method:"POST"});renderDisp()});
-  $("dsair").onclick=async()=>{await api("/api/logout",{method:"POST"});$("menu").classList.remove("open");$("lmsg").textContent="Você saiu.";$("login").hidden=false};
+  $("dsair").onclick=async()=>{sync.ligado=false;await api("/api/logout",{method:"POST"});$("menu").classList.remove("open");$("lmsg").textContent="Você saiu.";$("login").hidden=false};
+  $("sver").onchange=e=>{["sa","sn1","sn2"].forEach(id=>$(id).type=e.target.checked?"text":"password")};
   $("ss").onclick=async()=>{
     const a=$("sa").value,n=$("sn1").value;
     if(n!==$("sn2").value){$("smsg2").textContent="As duas senhas novas não são iguais.";return}
@@ -995,6 +1011,140 @@ async function renderDisp(){
     else $("smsg2").textContent=(r.d&&r.d.erro)||"Não foi possível trocar a senha.";
   };
 }
+
+/* Sincronização: telas e avisos */
+function mostraSinc(e){const b=$("sinc");b.className="sinc "+e;b.textContent={ok:"● Sincronizado",sync:"● Sincronizando...",erro:"● Sem conexão",off:"● Não sincronizado"}[e]}
+function refrescaTela(){
+  renderHoje();renderGrid();renderBar();
+  const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return; // não atrapalha quem está digitando
+  if(atual==="estoque"){listaEstoque();renderPend()}
+  else if(atual==="registro")listaRegistro();
+  else if(atual==="gastos"){if(gTela==="contas")renderContas();else listaGastos()}
+  else if(atual==="fiados")renderFiados();
+  else if(atual==="maq")renderMaq();
+}
+function escolha(tit,txt,bt){
+  $("stit").textContent=tit;$("stxt").textContent=txt;
+  const c=$("sbtns");c.innerHTML="";
+  bt.forEach((o,i)=>{const x=document.createElement("button");x.className=i===0?"go":"chip";x.textContent=o.t;x.onclick=()=>{$("modalSync").classList.remove("open");o.f()};c.appendChild(x)});
+  $("modalSync").classList.add("open");
+}
+
+/* ==SYNC-INICIO== */
+/* Cada coleção vira "registros" com id. O aparelho guarda uma cópia (base) do que o servidor já conhece
+   e envia só o que mudou; o servidor junta tudo e devolve as novidades. */
+const CHAVES_SYNC=new Set(["mm_prod","mm_vendas","mm_pessoas","mm_gastos","mm_contas","mm_pagas","mm_maq","mm_mesas"]);
+const COLS=["produtos","vendas","gastos","pessoas","fiado","contas","pagas","maq","mesas"];
+const MARGEM=10000000;
+const sync={ligado:false,rodando:false,perguntando:false,adiou:false,base:null,desde:0,visto:0,falhou:false,timer:null};
+const gravaLocal=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const clona=x=>JSON.parse(JSON.stringify(x));
+const vazio=()=>{const r={};COLS.forEach(c=>r[c]={});return r};
+const hashTxt=t=>{let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return (h>>>0).toString(36)};
+const idVenda=x=>"v"+(x.ts?x.ts:"l"+hashTxt(JSON.stringify(x)));
+function leitura(){
+  const r=vazio();
+  PRODUTOS.forEach((p,i)=>{r.produtos["p-"+norm(p[0])]={nome:p[0],preco:p[1],estoque:p[2],ativo:p[3],subs:p[4]||[],pend:p[5]||0,ord:p[6]!==undefined?p[6]:i}});
+  lerHist().forEach(x=>{r.vendas[idVenda(x)]=x});
+  GASTOS.forEach(g=>{r.gastos["g"+g.ts]=g});
+  PESSOAS.forEach(p=>{
+    const id=norm(p.nome);r.pessoas[id]={nome:p.nome};
+    p.compras.forEach(c=>{r.fiado[id+":c:"+c.ts]={p:id,t:"c",ts:c.ts,desc:c.desc,total:c.total}});
+    p.pagos.forEach(c=>{r.fiado[id+":p:"+c.ts]={p:id,t:"p",ts:c.ts,valor:c.valor}});
+  });
+  CONTAS.forEach(c=>{r.contas[c.id]=c});
+  PAGAS.forEach(x=>{r.pagas[x.pid]=x});
+  r.maq.u=MAQ;
+  mesas.forEach(m=>{r.mesas[m.nome]=m});
+  return r;
+}
+function hidratar(s){
+  if(Object.keys(s.produtos).length)PRODUTOS=Object.values(s.produtos).sort((a,b)=>(a.ord-b.ord)||String(a.nome).localeCompare(b.nome)).map(d=>[d.nome,d.preco,d.estoque,d.ativo,d.subs||[],d.pend||0,d.ord]);
+  const h=Object.values(s.vendas).sort((a,b)=>(a.ts||0)-(b.ts||0));
+  GASTOS=Object.values(s.gastos).sort((a,b)=>a.ts-b.ts);
+  const ps={};
+  PESSOAS=Object.entries(s.pessoas).sort(([a],[b])=>a.localeCompare(b)).map(([id,d])=>{const o={nome:d.nome,compras:[],pagos:[]};ps[id]=o;return o});
+  Object.values(s.fiado).forEach(f=>{const o=ps[f.p];if(!o)return;if(f.t==="c")o.compras.push({ts:f.ts,desc:f.desc,total:f.total});else o.pagos.push({ts:f.ts,valor:f.valor})});
+  PESSOAS.forEach(o=>{o.compras.sort((a,b)=>a.ts-b.ts);o.pagos.sort((a,b)=>a.ts-b.ts)});
+  CONTAS=Object.values(s.contas);
+  PAGAS=Object.values(s.pagas).sort((a,b)=>a.ts-b.ts);
+  if(s.maq.u)MAQ=s.maq.u;
+  mesas=Object.values(s.mesas);
+  gravaLocal("mm_prod",PRODUTOS);gravaLocal("mm_vendas",h);gravaLocal("mm_gastos",GASTOS);gravaLocal("mm_pessoas",PESSOAS);
+  gravaLocal("mm_contas",CONTAS);gravaLocal("mm_pagas",PAGAS);gravaLocal("mm_maq",MAQ);gravaLocal("mm_mesas",mesas);
+}
+function aplica(store,regs){regs.forEach(x=>{if(x.dados===null)delete store[x.col][x.id];else store[x.col][x.id]=x.dados})}
+function diff(a,b){ // o que mudou para ir do estado a até o estado b
+  const mud=[];
+  COLS.forEach(c=>{
+    for(const id in b[c])if(!(id in a[c])||JSON.stringify(a[c][id])!==JSON.stringify(b[c][id]))mud.push({col:c,id,dados:b[c][id],base:a[c][id]===undefined?null:a[c][id]});
+    for(const id in a[c])if(!(id in b[c]))mud.push({col:c,id,dados:null,base:a[c][id]});
+  });
+  return mud;
+}
+const salvaMeta=()=>gravaLocal("mm_sync",{desde:sync.desde,base:sync.base});
+function agendar(ms){clearTimeout(sync.timer);sync.timer=setTimeout(sincronizar,ms||500)}
+async function sincronizar(){
+  if(!sync.ligado||sync.rodando||!sync.base)return;
+  sync.rodando=true;mostraSinc("sync");
+  try{
+    const cur=leitura(),mud=diff(sync.base,cur);
+    const r=await api("/api/sync",{method:"POST",body:{desde:sync.desde,mudancas:mud}});
+    if(!r.ok)throw new Error("sync "+r.status);
+    const store=clona(cur);aplica(store,r.d.registros);          // o que o servidor decidiu
+    const cur2=leitura(),durante=diff(cur,cur2);                   // o que o usuário fez enquanto esperava
+    const final=clona(store);aplica(final,durante.map(m=>({col:m.col,id:m.id,dados:m.dados})));
+    sync.base=store;sync.desde=Math.max(0,r.d.versao-MARGEM);sync.visto=r.d.versao;sync.falhou=false;
+    if(JSON.stringify(final)!==JSON.stringify(cur2)){hidratar(final);refrescaTela()}
+    salvaMeta();mostraSinc("ok");
+    if(durante.length)agendar(300);
+  }catch(e){sync.falhou=true;mostraSinc("erro")}
+  finally{sync.rodando=false}
+}
+async function pulsar(){ // pergunta "tem novidade?" sem pesar o servidor
+  if(!sync.ligado||document.hidden||sync.rodando||!sync.base)return;
+  try{
+    const r=await api("/api/versao");
+    if(!r.ok)throw new Error("versao");
+    if(sync.falhou||r.d.versao>sync.visto)await sincronizar();else mostraSinc("ok");
+  }catch(e){sync.falhou=true;mostraSinc("erro")}
+}
+async function iniciarSync(){
+  if(sync.ligado||sync.perguntando||sync.adiou)return;
+  const m=carregar("mm_sync",null);
+  if(m&&m.base){sync.base=m.base;sync.desde=m.desde||0;sync.ligado=true;await sincronizar();return}
+  sync.perguntando=true;
+  try{
+    mostraSinc("sync");
+    const r=await api("/api/sync",{method:"POST",body:{desde:0,mudancas:[]}});
+    if(!r.ok)throw new Error("sync "+r.status);
+    const srv=vazio();aplica(srv,r.d.registros);
+    const n=r.d.registros.filter(x=>x.dados!==null).length;
+    const res=`${lerHist().length} vendas, ${GASTOS.length} gastos e ${PESSOAS.length} pessoas no fiado`;
+    const comecar=(base,store)=>{
+      sync.perguntando=false;
+      gravaLocal("mm_antes_sync",dadosBackup());               // cópia de segurança dos dados deste aparelho
+      sync.base=base;sync.desde=Math.max(0,r.d.versao-MARGEM);sync.visto=r.d.versao;sync.ligado=true;
+      if(store){hidratar(store);refrescaTela()}
+      salvaMeta();sincronizar();
+    };
+    const depois=()=>{sync.perguntando=false;sync.adiou=true;mostraSinc("off")};
+    if(n===0)escolha("Enviar os dados para o servidor?",`O servidor ainda está vazio. Enviar os dados deste aparelho (${res})? Os outros aparelhos vão receber esses dados.`,
+      [{t:"Enviar os dados daqui",f:()=>comecar(vazio(),null)},{t:"Agora não",f:depois}]);
+    else escolha("O servidor já tem dados",`Este aparelho tem ${res}. O que fazer com eles?`,[
+      {t:"Usar os dados do servidor",f:()=>comecar(clona(srv),clona(srv))},
+      {t:"Juntar: manter os daqui que o servidor não tem",f:()=>{const cur=leitura(),st=clona(srv);COLS.forEach(c=>{for(const id in cur[c])if(!(id in st[c]))st[c][id]=cur[c][id]});comecar(clona(srv),st)}},
+      {t:"Agora não",f:depois}]);
+  }catch(e){sync.perguntando=false;mostraSinc("erro")}
+}
+const _guardar=guardar,_salvarHist=salvarHist;
+guardar=(k,v)=>{_guardar(k,v);if(CHAVES_SYNC.has(k))agendar(500)};
+salvarHist=h=>{_salvarHist(h);agendar(500)};
+/* ==SYNC-FIM== */
+
+$("sinc").onclick=()=>{sync.adiou=false;if(sync.ligado&&sync.base)sincronizar();else iniciarSync()};
+setInterval(pulsar,15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)pulsar()});
 
 iniciarSessao();
 renderGrid();renderBar();renderHoje();
