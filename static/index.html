@@ -3,6 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#fff8e3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17122b" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M&amp;M Delícias">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
 <title>M&amp;M Delícias – Caixa</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
 <style>
@@ -256,6 +265,8 @@ header .b5{width:22px;height:19px;right:112px;top:40px;color:#e8438f;animation-d
   <div class="top"><span></span><button class="back" id="fecharMenu">Fechar</button></div>
   <div class="hero"><svg class="sun"><use href="#sol"/></svg><svg class="bf b1" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b2" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b3" viewBox="0 0 64 56"><use href="#bf"/></svg><div class="hi">Bem-vindo ao</div><h2>M&amp;M Delícias</h2><div class="hsub" id="hsub"></div></div>
   <div class="stats" id="menustats"></div>
+  <button class="chip" id="instalar" hidden style="margin-top:10px;width:100%">Instalar o aplicativo neste celular</button>
+  <div class="reg" id="dicaios" hidden>No iPhone: toque em Compartilhar (o quadrado com uma seta) e depois em "Adicionar à Tela de Início".</div>
   <div class="menugrid" id="menugrid"></div>
 </div></div>
 
@@ -1145,6 +1156,17 @@ salvarHist=h=>{_salvarHist(h);agendar(500)};
 $("sinc").onclick=()=>{sync.adiou=false;if(sync.ligado&&sync.base)sincronizar();else iniciarSync()};
 setInterval(pulsar,15000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)pulsar()});
+
+/* Instalar como aplicativo (PWA) */
+let promptInstalar=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();promptInstalar=e;$("instalar").hidden=false});
+window.addEventListener("appinstalled",()=>{promptInstalar=null;$("instalar").hidden=true});
+$("instalar").onclick=async()=>{if(!promptInstalar)return;promptInstalar.prompt();try{await promptInstalar.userChoice}catch(e){}promptInstalar=null;$("instalar").hidden=true};
+{
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),jaApp=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone;
+  if(ios&&!jaApp)$("dicaios").hidden=false;
+}
+if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("/sw.js").catch(()=>{});
 
 iniciarSessao();
 renderGrid();renderBar();renderHoje();

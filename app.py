@@ -255,7 +255,7 @@ def cabecalhos(resp):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["Referrer-Policy"] = "same-origin"
-    if request.path.startswith("/api/") or request.path == "/":
+    if request.path.startswith("/api/") or request.path in ("/", "/sw.js", "/manifest.json"):
         resp.headers["Cache-Control"] = "no-store"
     return resp
 

@@ -113,3 +113,23 @@ class TesteSync(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TesteApp(unittest.TestCase):
+    """Arquivos que fazem o site virar aplicativo (PWA)."""
+
+    def test_manifesto_icones_e_service_worker(self):
+        import json
+        c = servidor.app.test_client()
+        m = c.get("/manifest.json")
+        self.assertEqual(m.status_code, 200)
+        dados = json.loads(m.data)
+        self.assertEqual(dados["display"], "standalone")
+        for ic in dados["icons"]:
+            self.assertEqual(c.get(ic["src"]).status_code, 200, ic["src"])
+        self.assertEqual(c.get("/icon-180.png").status_code, 200)
+        sw = c.get("/sw.js")
+        self.assertEqual(sw.status_code, 200)
+        self.assertIn("javascript", sw.mimetype)
+        self.assertEqual(sw.headers["Cache-Control"], "no-store")
+        self.assertIn(b'rel="manifest"', c.get("/").data)
