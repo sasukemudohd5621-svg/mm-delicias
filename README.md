@@ -1,9 +1,10 @@
-# Servidor do M&M Delícias (etapa 1: login)
+# Servidor do M&M Delícias (login, dados compartilhados, caixa e lucro)
 
 O que já existe nesta etapa:
 
 - Login com senha única (guardada só como hash no banco, nunca em texto)
 - "Manter login": 60 dias. Sem marcar, sai sozinho após 12 horas parado
+- Botão "Mostrar" para ver a senha enquanto digita
 - Lista de dispositivos conectados, com opção de desconectar qualquer um
 - Troca de senha (desconecta os outros aparelhos)
 - Bloqueio contra tentativas erradas (5 por IP ou 20 no total, em 10 minutos)
@@ -15,50 +16,118 @@ dados só vem na próxima etapa, quando eles passarem para o banco do servidor.
 
 ## 1. Rodar no seu computador
 
-Precisa do Python 3.10 ou mais novo.
+Precisa do Python 3.10 ou mais novo. Abra um terminal DENTRO da pasta `servidor`.
 
 ```bash
-cd servidor
 python -m venv .venv
-# Windows:   .venv\Scripts\activate
-# Mac/Linux: source .venv/bin/activate
+# Windows (PowerShell):  .venv\Scripts\activate
+# Mac/Linux:             source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Defina a senha e rode (a senha NÃO fica em nenhum arquivo do projeto):
+Defina a senha e ligue (a senha NÃO fica em nenhum arquivo do projeto):
 
 ```bash
+# Windows (PowerShell)
+$env:SENHA_INICIAL="*********"
+$env:AMBIENTE="dev"
+python app.py
+
 # Mac/Linux
 SENHA_INICIAL='*********' AMBIENTE=dev python app.py
-
-# Windows (PowerShell)
-$env:SENHA_INICIAL="*********"; $env:AMBIENTE="dev"; python app.py
 ```
 
-Abra http://localhost:5000 no navegador. Usa um banco SQLite (arquivo `dados.db`).
+Deixe essa janela aberta e abra **http://localhost:5000** no navegador.
+IMPORTANTE: não abra o arquivo `static/index.html` com duplo clique. O app precisa ser aberto
+pelo endereço do servidor, senão aparece "Sem conexão com o servidor".
 
-Testes automáticos: `python -m unittest -v` (rodam com uma senha de teste, sem mexer no seu banco).
+Testes automáticos: `python -m unittest -v`
+
+
+## 1b. Abrir pelo celular (mesmo Wi-Fi)
+
+Ligue o servidor assim (além das variáveis de antes):
+
+```bash
+# Windows (PowerShell)
+$env:HOST="0.0.0.0"
+python app.py
+```
+
+No celular, conectado ao MESMO Wi-Fi, abra `http://IP-DO-COMPUTADOR:5000`
+(o IP aparece no `ipconfig`, em "Endereço IPv4", algo como 192.168.0.15).
+Se o Windows perguntar sobre o firewall, permita o Python em redes privadas.
+Use só em Wi-Fi de confiança: nessa forma a conexão não é criptografada (http).
+
+
+## Dados compartilhados entre aparelhos (etapa 2)
+
+Vendas, estoque (com subdivisões), gastos, contas, fiados, maquininhas e pedidos guardados
+agora são sincronizados pelo servidor. Cada aparelho guarda uma cópia local e envia só o que mudou;
+o servidor junta tudo. Duas vendas ao mesmo tempo em aparelhos diferentes somam no estoque.
+
+- Se ficar sem internet, o app continua funcionando e envia tudo quando a conexão voltar.
+- No canto da barra do topo aparece o estado: Sincronizado, Sincronizando, Sem conexão.
+  Tocar nele força uma sincronização.
+- Na primeira vez em cada aparelho, o app pergunta o que fazer com os dados que já estão nele
+  (enviar ao servidor, usar os do servidor ou juntar). Faça um backup TXT antes.
+- Mantenha o servidor com UM processo (`gunicorn app:app`, sem `--workers`). O aviso de
+  "tem novidade" fica na memória do processo.
+- Testes: `python -m unittest -v` (login e sincronização).
+
+
+## Versões e novidades
+
+A versão do app fica escrita em um lugar só: a primeira entrada do arquivo `changelog.json`.
+O servidor lê esse arquivo ao iniciar, grava a versão dentro da página e a compara com a que está
+rodando em cada aparelho. Quando são diferentes, o app mostra "Nova versão disponível" com o botão
+**Atualizar agora**, e a tela **Novidades** lista o que mudou em cada versão.
+
+Para lançar uma versão nova: acrescente uma entrada NO TOPO do `changelog.json`
+(`versao`, `data`, `titulo` e `itens`), suba os arquivos alterados para o GitHub e espere o Render
+ficar Live. Em cada atualização que eu entregar, o `changelog.json` já vai com a nova versão.
+
+
+## Caixa, custos e lucro (versão 3.0.0)
+
+- **Fiados** podem ser lançados direto na conta da pessoa, com data e hora (para passar o caderno).
+  O lançamento vai para o Registro na data escolhida e não mexe no estoque.
+- **Consumo pessoal** é uma forma de pagamento: desconta do estoque e não entra no total vendido.
+- **Custo** por produto, **desperdício** no estoque e **lucro do dia** no Registro e no menu.
+- **Caixa**: saldo, entradas e saídas, vendas em dinheiro (já com o troco descontado) e contagem de
+  notas e moedas em reais.
+
+
+## Testes (pasta `testes`)
+
+Rodam contra um servidor em modo de teste no seu computador (nunca contra o Render: os testes criam e
+apagam dados). Os de navegador precisam do Playwright (`pip install playwright` e `playwright install chromium`).
+
+- `python -m unittest -v`: servidor (login e sincronização)
+- `node testes/sincronizacao.js http://localhost:5000`: sincronização entre aparelhos, sem internet, formato antigo
+- `python testes/navegador.py http://localhost:5000`: fiado, pagamento, nome, custo por subdivisão
+- `python testes/dois_aparelhos.py http://localhost:5000`: mesas, caixa, subdivisões e distribuição com dois aparelhos
+- `python testes/sem_internet.py http://localhost:5000`: abrir sem internet e com o servidor dormindo
+- `python testes/exploracao.py http://localhost:5000`: renomear/apagar pessoa, contas, backup, avisos, tutorial
+- `python testes/fiados.py http://localhost:5000`: bateria de fiados, com um e com dois aparelhos
 
 ## 2. Colocar na internet (Render + Neon + GitHub)
 
 1. **GitHub:** crie um repositório e suba esta pasta. Confira que `.env` e `*.db` não foram junto
    (o `.gitignore` já impede).
-2. **Neon (banco):** crie um projeto em neon.com, copie a *connection string*
+2. **Neon (banco):** crie um projeto em neon.com e copie a *connection string*
    (começa com `postgresql://`).
 3. **Render (servidor):** New > Web Service > conecte o repositório do GitHub.
    - Build Command: `pip install -r requirements.txt`
    - Start Command: `gunicorn app:app`
-   - Environment (variáveis):
-     - `DATABASE_URL` = a connection string do Neon
-     - `SENHA_INICIAL` = a senha do sistema
-     - NÃO crie a variável `AMBIENTE` (ela só existe para uso local)
-4. Quando terminar o deploy, o Render mostra o endereço (algo como `https://seu-app.onrender.com`).
-   Abra no celular e entre com a senha.
+   - Variáveis de ambiente: `DATABASE_URL` (a do Neon) e `SENHA_INICIAL` (a senha do sistema).
+   - NÃO crie a variável `AMBIENTE` (ela só existe para uso local).
+4. Quando terminar, o Render mostra o endereço (algo como `https://seu-app.onrender.com`).
 
 ## 3. Segurança, em resumo
 
-- A senha inicial só é lida na primeira vez que o servidor sobe (ela vira hash no banco).
-  Depois disso, troque pela tela **Dispositivos > Trocar senha**.
+- A senha inicial só é lida na primeira vez que o servidor sobe (vira hash no banco).
+  Depois, troque pela tela **Dispositivos > Trocar senha**.
 - Esqueceu a senha? No Render, crie `RESETAR_SENHA=sim` e coloque a nova em `SENHA_INICIAL`,
   faça o deploy e depois APAGUE a variável `RESETAR_SENHA`. Todos os aparelhos são desconectados.
 - O cookie de login é `HttpOnly`, `SameSite=Lax` e `Secure` (só por HTTPS).
@@ -67,13 +136,8 @@ Testes automáticos: `python -m unittest -v` (rodam com uma senha de teste, sem 
 ## 4. Estrutura
 
 ```
-app.py          servidor (rotas, login, banco)
-test_login.py   testes automáticos
+app.py              servidor (rotas, login, banco)
+test_login.py       testes automáticos
 static/index.html   o app (tela de login, menu, tudo)
 requirements.txt
 ```
-
-## 5. Próximas etapas
-
-Mover para o banco do servidor: produtos/estoque, vendas, gastos, contas, fiados e maquininhas,
-todos exigindo login. Depois, importar o backup TXT que o app já gera.

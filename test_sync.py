@@ -189,3 +189,25 @@ class TesteNovasColecoes(unittest.TestCase):
         a = logar()
         r = enviar(a, [reg("produtos", "p-fritos", {**produto(10), "nome": "Fritos", "custo": 200})])
         self.assertEqual(dado(r, "produtos", "p-fritos")["custo"], 200)
+
+
+class TesteSubdivisoes(unittest.TestCase):
+    def setUp(self):
+        with servidor.app.app_context():
+            servidor.executa("DELETE FROM registros")
+            servidor.executa("DELETE FROM tentativas")
+            servidor.cfg_set("senha_hash", servidor.hash_senha("*********"))
+
+    def test_custo_da_subdivisao_sobrevive_a_vendas_simultaneas(self):
+        # o app manda o custo de cada subdivisão no campo custosSub do produto
+        a, b = logar(), logar("4.4.4.4")
+        cs = {"Coca": 400, "Pepsi": 300}
+        base = {**produto(20, [{"nome": "Coca", "qtd": 10}, {"nome": "Pepsi", "qtd": 10}]), "custosSub": cs}
+        enviar(a, [reg("produtos", "p-lata", base)])
+        a_novo = {**produto(19, [{"nome": "Coca", "qtd": 9}, {"nome": "Pepsi", "qtd": 10}]), "custosSub": cs}
+        b_novo = {**produto(19, [{"nome": "Coca", "qtd": 10}, {"nome": "Pepsi", "qtd": 9}]), "custosSub": cs}
+        enviar(a, [reg("produtos", "p-lata", a_novo, base)])
+        r = enviar(b, [reg("produtos", "p-lata", b_novo, base)])
+        d = dado(r, "produtos", "p-lata")
+        self.assertEqual({s["nome"]: s["qtd"] for s in d["subs"]}, {"Coca": 9, "Pepsi": 9})
+        self.assertEqual(d["custosSub"], cs)

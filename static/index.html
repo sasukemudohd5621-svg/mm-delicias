@@ -231,6 +231,17 @@ details{background:var(--surface);border:1.5px solid var(--line);border-radius:1
 details[open]{padding-bottom:12px}
 details>summary{font-weight:600;padding:12px 0;cursor:pointer}
 .pessoa small{display:block;color:var(--muted);font-weight:400;font-size:13px}
+[hidden]{display:none!important} /* nada com "hidden" aparece, mesmo com display definido */
+.form label{min-width:0}
+.form label input,.form label select{width:100%;min-width:0;box-sizing:border-box;font:inherit;padding:11px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--text)}
+.subrow>span:first-child small{display:block;font-weight:400}
+.area .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.area .prod{min-width:0}.area .prod .n{overflow-wrap:anywhere}
+.mesa small.ap{font-style:italic}
+@media (max-width:380px){.mesas{width:80px}.area .prod{padding:9px}.area .prod .n{font-size:14px}.area .prod .p{font-size:15px}}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:60;max-width:calc(100% - 32px);background:var(--text);color:var(--bg);padding:12px 16px;border-radius:12px;font-weight:600;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+header h1,header .hoje{padding-right:84px}
+.tut ul{margin:0;padding-left:20px}.tut li{margin:8px 0;line-height:1.45}
 </style>
 </head>
 <body>
@@ -239,6 +250,7 @@ details>summary{font-weight:600;padding:12px 0;cursor:pointer}
 <symbol id="bf" viewBox="0 0 64 56"><path fill="currentColor" d="M32 28C28 10 10 2 4 10c-5 8 3 20 16 22-8 2-12 8-8 14 5 7 17 4 20-12zM32 28c4-18 22-26 28-18 5 8-3 20-16 22 8 2 12 8 8 14-5 7-17 4-20-12z"/><circle cx="17" cy="16" r="3.5" fill="#fff" opacity=".55"/><circle cx="47" cy="16" r="3.5" fill="#fff" opacity=".55"/><rect x="30.5" y="16" width="3" height="28" rx="1.5" fill="#2a2140"/><path d="M31 17C29 11 26 8 23 7M33 17C35 11 38 8 41 7" stroke="#2a2140" fill="none" stroke-width="1.4" stroke-linecap="round"/></symbol>
 </defs></svg>
 <div class="wrap">
+  <div class="avisoapp" id="avisoesp" hidden style="background:var(--bad);color:var(--bg)"><span>Espaço do celular cheio: algo não foi salvo neste aparelho. O que já foi sincronizado está seguro no servidor. Faça um backup e avise o suporte.</span></div>
   <div class="avisoapp" id="avisoapp" hidden><span id="avisotxt"></span><button class="go" id="atualizarapp">Atualizar agora</button></div>
   <header><svg class="sun"><use href="#sol"/></svg><svg class="bf b4" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b5" viewBox="0 0 64 56"><use href="#bf"/></svg>
     <h1>M&amp;M Delícias</h1>
@@ -255,6 +267,7 @@ details>summary{font-weight:600;padding:12px 0;cursor:pointer}
   <section class="view" id="v-disp"></section>
   <section class="view" id="v-novidades"></section>
   <section class="view" id="v-caixa"></section>
+  <section class="view" id="v-tutorial"></section>
 </div>
 
 <div class="bar" id="bar"><div class="in">
@@ -272,6 +285,8 @@ details>summary{font-weight:600;padding:12px 0;cursor:pointer}
 </div></div>
 
 <div class="modal" id="modalSync" role="dialog" aria-modal="true"><div class="mbox"><h2 id="stit"></h2><p id="stxt"></p><div class="mbtns" id="sbtns" style="grid-template-columns:1fr"></div></div></div>
+
+<div class="toast" id="toast" role="status" hidden></div>
 
 <div class="modal" id="modalTipo" role="dialog" aria-modal="true"><div class="mbox"><h2>Tipo de gasto</h2><p id="ttxt"></p><div class="mbtns" style="grid-template-columns:1fr"><button class="go" id="tEmp">Gasto da empresa</button><button class="go" id="tPes">Gasto pessoal</button><button class="chip" id="tCan">Cancelar</button></div></div></div>
 
@@ -297,24 +312,38 @@ let MAQ=carregar("mm_maq",null)||{ativa:0,lista:[{nome:"Maquininha 1",conta:"",d
 const METODOS=["Dinheiro","Pix","Cartão Débito","Cartão Crédito","Fiado","Consumo pessoal"];
 const $=id=>document.getElementById(id);
 let cart={},metodo=null,recebido="",fim=null,pessoa=null,aberta=null,confirma=null,extras=[];
+let abertaK=null,pessoaK=null; // identificador da pessoa aberta e da escolhida no fiado: a posição na lista muda quando sincroniza
+// cada pessoa tem um identificador fixo; as antigas usam o nome original (assim o servidor reconhece as mesmas)
+const idP=p=>p.id||norm(p.nome);
+const novoIdP=nome=>{ // pelo nome, para "Maria" cadastrada em dois aparelhos ser a mesma; se já estiver em uso (pessoa renomeada), cria outro
+  const base=norm(nome);return PESSOAS.some(q=>idP(q)===base)?base+"~"+Date.now().toString(36)+Math.random().toString(36).slice(2,5):base;
+};
+const idxPessoa=k=>k===null?-1:PESSOAS.findIndex(q=>idP(q)===k);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 const fmt=c=>{const n=c<0?"-":"";c=Math.abs(c);return n+"R$ "+Math.floor(c/100)+","+String(c%100).padStart(2,"0")};
-function reais(txt){let t=String(txt).replace(/[^\d,.]/g,"");if(t.includes(","))t=t.replace(/\./g,"").replace(",",".");const v=parseFloat(t);return isNaN(v)?0:Math.round(v*100)}
+function reais(txt){if(/-\s*\d/.test(String(txt)))return 0;let t=String(txt).replace(/[^\d,.]/g,"");if(t.includes(","))t=t.replace(/\./g,"").replace(",",".");const v=parseFloat(t);return isNaN(v)?0:Math.round(v*100)}
 const total=()=>Object.entries(cart).reduce((s,[i,q])=>s+PRODUTOS[i][1]*q,0)+extras.reduce((s,x)=>s+x.valor,0);
 const itens=()=>Object.values(cart).reduce((s,q)=>s+q,0)+extras.length;
 const p2=n=>String(n).padStart(2,"0");
 
 /* Dados guardados neste aparelho */
 function carregar(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
-function guardar(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function guardar(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){avisoEspaco(e)}}
 function lerHist(){try{return JSON.parse(localStorage.getItem("mm_vendas")||"[]")}catch(e){return[]}}
-function salvarHist(h){try{localStorage.setItem("mm_vendas",JSON.stringify(h))}catch(e){}}
+function salvarHist(h){try{localStorage.setItem("mm_vendas",JSON.stringify(h))}catch(e){avisoEspaco(e)}}
+function avisoEspaco(e){ // o celular não deixou salvar: avisa em vez de falhar calado
+  if(!e||!/quota/i.test(e.name+" "+e.message))return;
+  const a=document.getElementById("avisoesp");if(a)a.hidden=false;
+}
 function chaveDia(d){return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())}
 
 function renderHoje(){
-  const r=lucroDia(chaveDia(new Date()));
-  $("hoje").textContent=r.n?`Hoje: ${r.n} venda${r.n>1?"s":""}, ${fmt(r.bt)}`:"Nenhuma venda hoje";
+  const r=lucroDia(chaveDia(new Date())),partes=[];
+  partes.push(r.n?`Hoje: ${r.n} venda${r.n>1?"s":""}, ${fmt(r.bt-r.rec)}`:"Nenhuma venda hoje");
+  if(r.rec)partes.push(`${fmt(r.rec)} de fiado recebido`);
+  if(r.fi)partes.push(`${fmt(r.fi)} em fiado a receber`);
+  $("hoje").textContent=partes.join(" - ");
 }
 function renderGrid(){
   const q0=norm(busca);
@@ -329,10 +358,12 @@ function renderBar(){
   const n=itens();
   $("bq").textContent=n?`${n} ${n>1?"itens":"item"}`:"Nenhum item";
   $("bt").textContent=fmt(total());
-  $("abrir").disabled=!n;$("limparTudo").hidden=!n;renderExtras();renderMesas();$("menuBtn").classList.toggle("ponto",pendTotal()>0);
+  $("abrir").disabled=!n;$("limparTudo").hidden=!n;renderExtras();renderMesas();
+  try{localStorage.setItem("mm_pedido",JSON.stringify({cart,extras}))}catch(e){}$("menuBtn").classList.toggle("ponto",pendTotal()>0);
 }
 function mudar(i,d){
   cart[i]=(cart[i]||0)+d;
+  if(d>0&&PRODUTOS[i]){const p=PRODUTOS[i],livre=p[2]-pend(p);if(cart[i]>livre)aviso(livre>0?`${p[0]}: só tem ${livre} no estoque do app.`:`${p[0]} está sem estoque no app. Confira e ajuste no Estoque.`)}
   if(cart[i]<=0)delete cart[i];
   renderGrid();renderBar();
   if($("panel").classList.contains("open")){ if(!itens())fechar(); else renderPanel(); }
@@ -340,7 +371,7 @@ function mudar(i,d){
 $("grid").addEventListener("click",e=>{const b=e.target.closest(".prod");if(!b)return;mudar(+b.dataset.i,e.target.closest(".menos")?-1:1)});
 
 /* Painel de pagamento */
-function abrir(){metodo=null;recebido="";fim=null;pessoa=null;buscaF="";$("panel").classList.add("open");renderPanel()}
+function abrir(){metodo=null;recebido="";fim=null;pessoa=null;pessoaK=null;buscaF="";$("panel").classList.add("open");renderPanel()}
 function fechar(){$("panel").classList.remove("open");fim=null}
 $("abrir").onclick=abrir;
 
@@ -348,7 +379,7 @@ function renderPanel(){
   if(fim){
     $("pc").innerHTML=`<div class="done"><div class="l">Venda registrada</div><div class="v">${fmt(fim.total)}</div>
       ${fim.troco>0?`<p>Troco entregue: <b>${fmt(fim.troco)}</b></p>`:""}
-      ${fim.consumo?`<p>Consumo pessoal: custo de <b>${fmt(fim.custo)}</b></p>`:fim.custo>0?`<p>Lucro desta venda: <b style="color:${fim.lucro<0?"var(--bad)":"var(--ok)"}">${fmt(fim.lucro)}</b> (custo ${fmt(fim.custo)})</p>`:""}
+      ${fim.fiado?`<p>Fiado: o valor só entra no total e no lucro quando for pago.</p>`:fim.consumo?`<p>Consumo pessoal: custo de <b>${fmt(fim.custo)}</b></p>`:fim.custo>0?`<p>Lucro desta venda: <b style="color:${fim.lucro<0?"var(--bad)":"var(--ok)"}">${fmt(fim.lucro)}</b> (custo ${fmt(fim.custo)})</p>`:""}
       <div class="rec">${fim.linha}</div>
       <button class="go fin" id="nova">Nova venda</button></div>`;
     $("nova").onclick=()=>{fechar()};
@@ -390,7 +421,7 @@ function renderDinheiro(){
 }
 function atualizar(){
   const t=total(),r=reais(recebido);
-  let pode=!!metodo;if(metodo==="Fiado")pode=pessoa!==null;
+  let pode=!!metodo;if(metodo==="Fiado")pode=idxPessoa(pessoaK)>=0;
   if(metodo==="Dinheiro"){
     const res=$("res");
     if(!recebido){res.className="res";res.innerHTML=`<div class="l">Digite o valor recebido</div><div class="v">–</div>`;pode=false}
@@ -400,23 +431,26 @@ function atualizar(){
   $("fin").disabled=!pode;
 }
 function finalizar(){
+  if(metodo==="Fiado"&&idxPessoa(pessoaK)<0){aviso("Essa pessoa foi apagada em outro aparelho. Escolha outra.");pessoaK=null;renderPanel();return}
   const d=new Date(),t=total(),consumo=metodo==="Consumo pessoal";
-  const met=metodo==="Fiado"?"Fiado - "+PESSOAS[pessoa].nome:metodo;
+  const met=metodo==="Fiado"?"Fiado - "+PESSOAS[idxPessoa(pessoaK)].nome:metodo;
   const desc=Object.entries(cart).map(([i,q])=>`${q} ${PRODUTOS[i][0]}`).concat(extras.map(x=>`${x.desc} ${fmt(x.valor)}`)).join(", ");
   const linha=`${p2(d.getDate())}/${p2(d.getMonth()+1)} - ${p2(d.getHours())}:${p2(d.getMinutes())} | ${desc} | ${fmt(t)} | ${met}`;
   const troco=metodo==="Dinheiro"?reais(recebido)-t:0;
   let custo=0,semCusto=false;
-  Object.entries(cart).forEach(([i,q])=>{const c=custoDe(PRODUTOS[i]);custo+=c*q;if(!c)semCusto=true});
+  Object.entries(cart).forEach(([i,q])=>{const c=custoVenda(PRODUTOS[i]);custo+=c*q;if(!c)semCusto=true});
   const h=lerHist();const reg={ts:d.getTime(),dia:chaveDia(d),linha,desc,total:t,metodo:met,it:{...cart},custo};
   if(semCusto)reg.semCusto=true;
+  if(metodo==="Fiado")reg.pid=pessoaK;
+  const apNome=carregar("mm_nomeap","");if(apNome)reg.ap=apNome; // de qual aparelho saiu a venda
   if(consumo)reg.consumo=true;
   if(metodo==="Cartão Débito"||metodo==="Cartão Crédito"){const m=MAQ.lista[MAQ.ativa],ex=m.extra||0,taxa=Math.round(((metodo==="Cartão Débito"?m.deb:m.cred)+ex)*100)/100;reg.extra=ex;reg.maq=m.nome;reg.conta=m.conta;reg.taxa=taxa;reg.liquido=t-Math.round(t*taxa/100)}
   h.push(reg);salvarHist(h);
   Object.keys(cart).forEach(i=>{const p=PRODUTOS[i];if(subs(p).length)p[5]=pend(p)+cart[i];else p[2]=Math.max(0,p[2]-cart[i])});guardar("mm_prod",PRODUTOS);
-  if(metodo==="Fiado"){PESSOAS[pessoa].compras.push({ts:d.getTime(),desc,total:t});guardar("mm_pessoas",PESSOAS)}
+  if(metodo==="Fiado"){PESSOAS[idxPessoa(pessoaK)].compras.push({ts:d.getTime(),desc,total:t});guardar("mm_pessoas",PESSOAS)}
   if(metodo==="Dinheiro")movCaixa("venda",t,desc,{recebido:reais(recebido),troco,ref:String(reg.ts)});
   const taxaV=reg.maq?t-reg.liquido:0;
-  fim={linha,total:t,troco,custo,consumo,lucro:consumo?-custo:t-taxaV-custo};
+  fim={linha,total:t,troco,custo,consumo,fiado:metodo==="Fiado",lucro:consumo?-custo:t-taxaV-custo};
   cart={};extras=[];renderGrid();renderBar();renderHoje();renderPanel();
 }
 
@@ -427,23 +461,23 @@ function escolherPessoa(box){
   box.innerHTML=`<h3>De quem é o fiado?</h3><input class="busca" id="fbp" type="search" placeholder="Pesquisar pelo nome" autocomplete="off" value="${esc(buscaF)}"><div class="chips" id="fpl"></div>`;
   const lista=()=>{
     const q=norm(buscaF);
-    const r=PESSOAS.map((p,i)=>[p,i]).filter(([p,i])=>i===pessoa||norm(p.nome).includes(q));
-    $("fpl").innerHTML=r.map(([p,i])=>`<button class="chip${pessoa===i?" on":""}" data-p="${i}">${esc(p.nome)}</button>`).join("")||`<div class="vazio">Ninguém encontrado.</div>`;
+    const r=PESSOAS.map((p,i)=>[p,i]).filter(([p,i])=>idP(p)===pessoaK||norm(p.nome).includes(q));
+    $("fpl").innerHTML=r.map(([p,i])=>`<button class="chip${idP(p)===pessoaK?" on":""}" data-p="${i}">${esc(p.nome)}</button>`).join("")||`<div class="vazio">Ninguém encontrado.</div>`;
   };
   lista();
   $("fbp").oninput=e=>{buscaF=e.target.value;lista()};
-  $("fpl").onclick=e=>{const b=e.target.closest("[data-p]");if(b){pessoa=+b.dataset.p;lista();atualizar()}};
+  $("fpl").onclick=e=>{const b=e.target.closest("[data-p]");if(b){pessoa=+b.dataset.p;pessoaK=idP(PESSOAS[pessoa]);lista();atualizar()}};
   atualizar();
 }
 
 /* Abas */
-function ir(v){editG=null;gTela="lista";pagKey=null;
-  aberta=null;confirma=null;
+function ir(v){regDias=7;editG=null;gTela="lista";pagKey=null;
+  aberta=null;abertaK=null;confirma=null;
   atual=v;$("titulo").textContent=MENU.find(x=>x[0]===v)[1];$("menu").classList.remove("open");
   document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));
   $("bar").style.display=v==="catalogo"?"":"none";
   window.scrollTo(0,0);
-  if(v==="estoque")renderEstoque();else if(v==="registro")renderRegistro();else if(v==="fiados")renderFiados();else if(v==="maq")renderMaq();else if(v==="gastos")renderGastos();else if(v==="backup")renderBackup();else if(v==="disp")renderDisp();else if(v==="novidades")renderNovidades();else if(v==="caixa")renderCaixa();
+  if(v==="estoque")renderEstoque();else if(v==="registro")renderRegistro();else if(v==="fiados")renderFiados();else if(v==="maq")renderMaq();else if(v==="gastos")renderGastos();else if(v==="backup")renderBackup();else if(v==="disp")renderDisp();else if(v==="novidades")renderNovidades();else if(v==="caixa")renderCaixa();else if(v==="tutorial")renderTutorial();
 }
 
 
@@ -468,10 +502,10 @@ function listaEstoque(){
     const qtd=sp.length
       ?`<span class="tot">Total <b${p[2]<=5?' style="color:var(--bad)"':""}>${p[2]}</b></span>`
       :`<span class="qtd"><button data-e="${i}" data-d="-1" aria-label="Retirar 1">−</button><input type="number" min="0" inputmode="numeric" data-q="${i}" value="${p[2]}"${p[2]<=5?' style="color:var(--bad)"':""}><button data-e="${i}" data-d="1" aria-label="Adicionar 1">+</button></span>`;
-    const painel=aberto?`<div class="subpanel">${sp.map((x,k)=>`<div class="subrow"><span>${esc(x.nome)}</span><span class="qtd"><button data-sb="${i}:${k}:-1" aria-label="Retirar 1">−</button><input type="number" min="0" inputmode="numeric" data-sq="${i}:${k}" value="${x.qtd}"><button data-sb="${i}:${k}:1" aria-label="Adicionar 1">+</button></span><button class="rm" data-sr="${i}:${k}">Remover</button></div>`).join("")||`<div class="reg" style="margin:0 0 6px">Sem subdivisões. Crie abaixo, por exemplo: Coca, Pepsi, Guaraná.</div>`}
-      <div class="form" style="grid-template-columns:2fr 1fr;margin-top:8px"><input id="sn" placeholder="Nova subdivisão" autocomplete="off"><input id="sq" type="number" min="0" inputmode="numeric" placeholder="Qtd"><button class="go full" data-sadd="${i}">Adicionar subdivisão</button></div><div class="reg" id="smsg"></div></div>`:"";
+    const painel=aberto?`<div class="subpanel">${sp.map((x,k)=>`<div class="subrow"><span>${esc(x.nome)}<small class="pr">Custo R$ <input data-sc="${i}:${k}" inputmode="decimal" placeholder="${precoTxt(custoDe(p))}" value="${x.custo>0?precoTxt(x.custo):""}" aria-label="Custo de ${esc(x.nome)}"></small>${custoSub(p,x)>0?`<small style="color:var(--ok)">Lucro ${fmt(p[1]-custoSub(p,x))} por unidade</small>`:""}</span><span class="qtd"><button data-sb="${i}:${k}:-1" aria-label="Retirar 1">−</button><input type="number" min="0" inputmode="numeric" data-sq="${i}:${k}" value="${x.qtd}"><button data-sb="${i}:${k}:1" aria-label="Adicionar 1">+</button></span><button class="rm" data-sr="${i}:${k}">Remover</button></div>`).join("")||`<div class="reg" style="margin:0 0 6px">Sem subdivisões. Crie abaixo, por exemplo: Coca, Pepsi, Guaraná.</div>`}
+      <div class="reg" style="margin:4px 0 0">Custo em branco usa o custo do produto. Na venda, como ainda não se sabe qual foi, o app usa a média pelo estoque.</div><div class="form" style="grid-template-columns:2fr 1fr 1fr;margin-top:8px"><input id="sn" placeholder="Nova subdivisão" autocomplete="off"><input id="sq" type="number" min="0" inputmode="numeric" placeholder="Qtd"><input id="scu" inputmode="decimal" placeholder="Custo" autocomplete="off">${(()=>{const o=sp.find(x=>norm(x.nome)==="outros"),livre=sp.length?(o?o.qtd:0):p[2];return livre>0?`<label class="full" style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text)"><input type="checkbox" id="sout" checked style="width:20px;height:20px;padding:0"> Já está no estoque: tirar das ${livre} sem subdivisão</label>`:""})()}<button class="go full" data-sadd="${i}">Adicionar subdivisão</button></div><div class="reg" id="smsg"></div></div>`:"";
     const pw=wAberto===i?`<div class="subpanel"><div class="form" style="margin-top:0"><input id="wq" type="number" min="1" inputmode="numeric" placeholder="Quantidade perdida">${sp.length?`<select class="sel" id="ws" style="max-width:none">${sp.map(x=>`<option value="${esc(x.nome)}">${esc(x.nome)} (${x.qtd})</option>`).join("")}</select>`:"<span></span>"}<input class="full" id="wm" placeholder="Motivo (ex: venceu, caiu, estragou)" autocomplete="off"><button class="go full" data-wok="${i}" style="background:var(--bad);color:var(--bg)">Registrar desperdício</button></div><div class="reg" id="wmsg">Desconta do estoque e conta como perda no valor do custo.</div></div>`:"";
-    return `<div class="estw"><div class="est"><span class="nm">${esc(p[0])}<small class="pr">R$ <input data-p="${i}" inputmode="decimal" value="${precoTxt(p[1])}" aria-label="Preço de ${esc(p[0])}"></small><small class="pr">Custo R$ <input data-c="${i}" inputmode="decimal" value="${precoTxt(cu)}" aria-label="Custo de ${esc(p[0])}"></small>${cu>0?`<small style="color:var(--ok)">Lucro por unidade: ${fmt(p[1]-cu)} (${Math.round((p[1]-cu)/cu*100)}% sobre o custo)</small>`:`<small>Defina o custo para ver o lucro</small>`}${sp.length&&pend(p)?`<small style="color:var(--bad)">${pend(p)} a distribuir</small>`:""}</span>${qtd}
+    return `<div class="estw"><div class="est"><span class="nm">${esc(p[0])}<small class="pr">R$ <input data-p="${i}" inputmode="decimal" value="${precoTxt(p[1])}" aria-label="Preço de ${esc(p[0])}"></small><small class="pr">Custo R$ <input data-c="${i}" inputmode="decimal" value="${precoTxt(cu)}" aria-label="Custo de ${esc(p[0])}"></small>${sp.some(x=>x.custo>0)?`<small>Custo médio pelas subdivisões: ${fmt(custoVenda(p))}</small>`:""}${cu>0?`<small style="color:var(--ok)">Lucro por unidade: ${fmt(p[1]-cu)} (${Math.round((p[1]-cu)/cu*100)}% sobre o custo)</small>`:`<small>Defina o custo para ver o lucro</small>`}${sp.length&&pend(p)?`<small style="color:var(--bad)">${pend(p)} a distribuir</small>`:""}</span>${qtd}
       <span class="acoes"><button class="rm" style="color:var(--text)" data-sa="${i}">${sp.length?`Subdivisões (${sp.length})`:"Subdividir"}</button><button class="rm" style="color:var(--text)" data-w="${i}">Desperdício</button><button class="rm" data-r="${i}">${confirma===i?"Confirmar":"Remover"}</button></span></div>${painel}${pw}</div>`;
   }).join("");
   $("elista").innerHTML=l||'<div class="vazio">Catálogo vazio</div>';
@@ -479,6 +513,21 @@ function listaEstoque(){
 function renderPend(){
   const l=PRODUTOS.map((p,i)=>({p,i})).filter(x=>x.p[3]&&subs(x.p).length&&pend(x.p)>0);
   $("epend").innerHTML=l.map(({p,i})=>`<div class="aviso"><b>${esc(p[0])}: ${pend(p)} vendida${pend(p)>1?"s":""} para distribuir</b><div class="reg" style="margin:2px 0 8px">Toque no que foi vendido (cada toque desconta 1):</div><div class="chips">${subs(p).map((x,k)=>`<button class="chip" data-ds="${i}:${k}"${x.qtd<1?" disabled":""}>${esc(x.nome)} (${x.qtd})</button>`).join("")}</div><button class="rm" style="color:var(--muted)" data-ig="${i}">Ignorar pendência</button></div>`).join("");
+}
+let distribuindo=false;
+async function distribuir(ref){ // tira 1 da subdivisão escolhida para uma venda pendente
+  if(distribuindo)return;distribuindo=true;
+  try{
+    const [i,k]=ref.split(":").map(Number),nomeP=PRODUTOS[i][0],nomeS=subs(PRODUTOS[i])[k].nome;
+    // se faz mais de 1 s que não sincroniza, confere antes: talvez o outro aparelho já tenha distribuído
+    if(sync.ligado&&Date.now()-(sync.ultOk||0)>1000){try{await sincronizar()}catch(e){}}
+    const p=PRODUTOS.find(x=>x[0]===nomeP),x=p&&subs(p).find(y=>y.nome===nomeS);
+    if(!p||!x){aviso("O estoque mudou em outro aparelho. Confira.");}
+    else if(!(pend(p)>0)){aviso("Essas vendas já foram distribuídas em outro aparelho.");}
+    else if(!(x.qtd>0)){aviso(`Não tem ${nomeS} no estoque.`);}
+    else{x.qtd--;p[5]=pend(p)-1;somaSubs(p);salvaP();if(sync.ligado)agendar(0)}
+    renderPend();listaEstoque();renderBar();
+  }finally{distribuindo=false}
 }
 function renderEstoque(){
   $("v-estoque").innerHTML=`<div id="epend"></div><div class="form">
@@ -503,7 +552,7 @@ function renderEstoque(){
   };
   $("epend").onclick=e=>{
     const b=e.target.closest("button");if(!b)return;const d=b.dataset;
-    if(d.ds){const [i,k]=d.ds.split(":").map(Number),p=PRODUTOS[i],x=subs(p)[k];if(x.qtd>0&&pend(p)>0){x.qtd--;p[5]=pend(p)-1;somaSubs(p)}}
+    if(d.ds){distribuir(d.ds);return}
     else if(d.ig!==undefined){const p=PRODUTOS[+d.ig];confirmar(`Ignorar as ${pend(p)} vendas de ${p[0]} sem descontar de nenhuma subdivisão?`,()=>{p[5]=0;salvaP();renderPend();listaEstoque();renderBar()});return}
     salvaP();renderPend();listaEstoque();renderBar();
   };
@@ -526,8 +575,12 @@ function renderEstoque(){
       const i=+d.sadd,p=PRODUTOS[i],n=$("sn").value.trim(),q=Math.max(0,parseInt($("sq").value)||0);
       if(!n){$("smsg").textContent="Informe o nome da subdivisão.";return}
       if(subs(p).some(x=>norm(x.nome)===norm(n))){$("smsg").textContent="Essa subdivisão já existe.";return}
-      if(!subs(p).length){p[4]=[];if(p[2]>0)p[4].push({nome:"Outros",qtd:p[2]})}
-      p[4].push({nome:n[0].toUpperCase()+n.slice(1),qtd:q});somaSubs(p);
+      const primeira=!subs(p).length;
+      if(primeira){p[4]=[];if(p[2]>0)p[4].push({nome:"Outros",qtd:p[2]})}
+      const outros=subs(p).find(x=>norm(x.nome)==="outros"),tira=$("sout")&&$("sout").checked&&outros;
+      if(tira&&q>outros.qtd){$("smsg").textContent=`Só tem ${outros.qtd} sem subdivisão. Diminua a quantidade ou desmarque "já está no estoque".`;if(primeira)p[4]=[];return}
+      if(tira){outros.qtd-=q;if(!outros.qtd)p[4]=p[4].filter(x=>x!==outros)}
+      const nova={nome:n[0].toUpperCase()+n.slice(1),qtd:q};if($("scu").value.trim()&&reais($("scu").value)>0)nova.custo=reais($("scu").value);p[4].push(nova);somaSubs(p);
     }
     salvaP();listaEstoque();renderPend();
   };
@@ -540,6 +593,7 @@ function renderEstoque(){
       salvaP();renderGrid();renderBar();return;
     }
     if(t.dataset.c!==undefined){const i=t.dataset.c;PRODUTOS[i][7]=/\d/.test(t.value)?reais(t.value):0;salvaP();listaEstoque();return}
+    if(t.dataset.sc!==undefined){const [i,k]=t.dataset.sc.split(":").map(Number),x=subs(PRODUTOS[i])[k],v=/\d/.test(t.value)?reais(t.value):0;if(v>0)x.custo=v;else delete x.custo;salvaP();listaEstoque();return}
     if(t.dataset.sq!==undefined){const [i,k]=t.dataset.sq.split(":").map(Number),p=PRODUTOS[i];subs(p)[k].qtd=Math.max(0,parseInt(t.value)||0);somaSubs(p);salvaP();listaEstoque();renderPend();return}
     const i=t.dataset.q;if(i===undefined)return;
     PRODUTOS[i][2]=Math.max(0,parseInt(t.value)||0);salvaP();listaEstoque();
@@ -551,10 +605,11 @@ function renderRegistro(){
   const v=$("v-registro");
   v.innerHTML=`<div class="chips" style="margin-top:12px"><button class="chip" id="rul">Apagar último registro</button><button class="chip" id="rtd">Apagar tudo</button></div>${barraFiltro("registro")}<div id="rlista"></div>`;
   $("rul").onclick=()=>{const u=lerHist().slice(-1)[0];if(!u)return;confirmar(`Apagar a última venda: ${u.desc||u.linha}, ${fmt(u.total)}? O estoque volta e, se foi fiado, sai da conta da pessoa.`,apagarUltimo)};
-  $("rtd").onclick=()=>{if(!lerHist().length)return;confirmar("Apagar TODAS as vendas do Registro? Não dá para desfazer. Estoque e contas de fiado não mudam.",()=>{salvarHist([]);renderRegistro();renderHoje()})};
+  $("rtd").onclick=()=>{if(!lerHist().length)return;confirmar("Apagar TODAS as vendas do Registro, EM TODOS OS APARELHOS? Não dá para desfazer. Estoque e contas de fiado não mudam.",()=>{salvarHist([]);renderRegistro();renderHoje()})};
   ligaFiltro("registro",listaRegistro);
   listaRegistro();
 }
+let regDias=7; // o Registro abre com os últimos 7 dias com vendas; o botão mostra mais
 function listaRegistro(){
   const todos=lerHist().map((x,i)=>({...x,_i:i})),box=$("rlista");
   const h=filtra("registro",todos,x=>`${x.desc||x.linha} ${x.metodo} ${fmt(x.total)} ${x.maq||""}`,x=>x.total,x=>x.ts||0);
@@ -564,21 +619,24 @@ function listaRegistro(){
     const dt=x.ts?new Date(x.ts):null;
     const cartao=x.maq?`<small>${esc(x.maq)}${x.conta?" ("+esc(x.conta)+")":""}, taxa ${pct(x.taxa)}%${x.extra?` (com ${pct(x.extra)}% adicional)`:""}: desconto de ${fmt(taxa(x))}</small>`:"";
     const liq=x.maq?`<small class="liq">Líquido ${fmt(x.liquido)}</small>`:"";
-    return `<div class="rg"><span>${dt?(data?dm(dt)+" ":"")+p2(dt.getHours())+":"+p2(dt.getMinutes())+" - ":""}${esc(x.desc||x.linha)}<small>${esc(x.metodo)}${x.consumo?" - não entra no total vendido":""}${x.manual?" - lançado à mão":""}</small>${cartao}</span><span class="vl"><b>${fmt(x.total)}</b>${liq}${x.custo>0&&!x.consumo?`<small class="liq">Lucro ${fmt(x.total-(x.maq?x.total-x.liquido:0)-x.custo)}</small>`:""}</span><button class="rm" data-rv="${x._i}">Remover</button></div>`;
+    return `<div class="rg"><span>${dt?(data?dm(dt)+" ":"")+p2(dt.getHours())+":"+p2(dt.getMinutes())+" - ":""}${esc(x.desc||x.linha)}<small>${esc(x.metodo)}${x.ap?" - "+esc(x.ap):""}${x.consumo?" - não entra no total vendido":""}${ehFiado(x)?" - ainda não recebido, fora do total":""}${x.recebidoFiado?" - recebimento de fiado":""}${x.manual?" - lançado à mão":""}</small>${cartao}</span><span class="vl"><b>${fmt(x.total)}</b>${liq}${x.custo>0&&!x.consumo&&!ehFiado(x)?`<small class="liq">Lucro ${fmt(x.total-(x.maq?x.total-x.liquido:0)-x.custo)}</small>`:""}</span><button class="rm" data-rv="${x._i}">Remover</button></div>`;
   };
   const bloco=(tit,sub,l,data,desp)=>{
     const c=calcVendas(l),dp=desp||0,lucro=c.lv-c.cons-dp;
-    const temLucro=l.some(x=>x.custo!==undefined)||c.cons>0||dp>0;
+    const temLucro=l.some(x=>x.custo!==undefined)||c.cons>0||dp>0||c.rec>0;
     return `<div class="dia"><span>${tit}</span><span>${sub}</span></div><div class="card" style="padding:0 14px">${l.map(x=>linha(x,data)).join("")}</div>
-      <div class="resumo"><div><span>Total vendido</span><b>${fmt(c.bt)}</b></div><div><span>Taxas das maquininhas</span><b>−${fmt(c.tx)}</b></div>${c.fi?`<div><span>Fiado, a receber</span><b>−${fmt(c.fi)}</b></div>`:""}<div class="fin2"><span>Líquido recebido</span><b>${fmt(c.bt-c.tx-c.fi)}</b></div></div>
-      ${temLucro?`<div class="resumo" style="margin-top:8px"><div><span>Custo dos produtos vendidos</span><b>−${fmt(c.cu)}</b></div><div><span>Lucro das vendas</span><b>${fmt(c.lv)}</b></div>${c.cons?`<div><span>Consumo pessoal (custo)</span><b>−${fmt(c.cons)}</b></div>`:""}${dp?`<div><span>Desperdício (custo)</span><b>−${fmt(dp)}</b></div>`:""}<div class="fin2"><span>Lucro do dia</span><b style="color:${lucro<0?"var(--bad)":"var(--ok)"}">${fmt(lucro)}</b></div>${c.cu>0?`<div class="reg" style="margin:4px 0 0">Lucro de ${Math.round(c.lv/c.cu*100)}% sobre o custo</div>`:""}${c.sem?`<div class="reg" style="margin:4px 0 0">${c.sem} venda${c.sem>1?"s":""} sem custo registrado não entra${c.sem>1?"m":""} no lucro.</div>`:""}</div>`:""}`;
+      <div class="resumo"><div><span>Total vendido</span><b>${fmt(c.bt)}</b></div>${c.rec?`<div style="color:var(--muted)"><span>Dentro disso, fiado recebido</span><b>${fmt(c.rec)}</b></div>`:""}<div><span>Taxas das maquininhas</span><b>−${fmt(c.tx)}</b></div><div class="fin2"><span>Líquido recebido</span><b>${fmt(c.bt-c.tx)}</b></div>${c.fi?`<div style="color:var(--muted)"><span>Fiado do dia, ainda a receber (fora do total)</span><b>${fmt(c.fi)}</b></div>`:""}</div>
+      ${temLucro?`<div class="resumo" style="margin-top:8px"><div><span>Custo dos produtos vendidos</span><b>−${fmt(c.cu)}</b></div><div><span>Lucro das vendas</span><b>${fmt(c.lv)}</b></div>${c.cons?`<div><span>Consumo pessoal (custo)</span><b>−${fmt(c.cons)}</b></div>`:""}${dp?`<div><span>Desperdício (custo)</span><b>−${fmt(dp)}</b></div>`:""}<div class="fin2"><span>Lucro do dia</span><b style="color:${lucro<0?"var(--bad)":"var(--ok)"}">${fmt(lucro)}</b></div>${c.cu>0?`<div class="reg" style="margin:4px 0 0">Lucro de ${Math.round(c.lv/c.cu*100)}% sobre o custo</div>`:""}${c.sem?`<div class="reg" style="margin:4px 0 0">${c.sem} venda${c.sem>1?"s":""} sem custo registrado não entra${c.sem>1?"m":""} no lucro.</div>`:""}${c.semRec?`<div class="reg" style="margin:4px 0 0">${c.semRec} recebimento${c.semRec>1?"s":""} de fiado sem custo conhecido conta${c.semRec>1?"m":""} como lucro total.</div>`:""}</div>`:""}`;
   };
-  const n=l=>`${l.length} venda${l.length>1?"s":""}`;
+  const n=l=>{const v=l.filter(x=>!x.recebidoFiado).length,r=l.length-v;return (v?`${v} venda${v>1?"s":""}`:"")+(v&&r?" + ":"")+(r?`${r} recebimento${r>1?"s":""}`:"")};
   if(porData("registro")){
     const dias={};h.forEach(x=>(dias[x.dia]=dias[x.dia]||[]).push(x));
-    box.innerHTML=Object.keys(dias).map(k=>{const [a,m,d]=k.split("-");return bloco(`${d}/${m}/${a}`,n(dias[k]),dias[k],false,calcDesp(DESP.filter(w=>w.dia===k)))}).join("");
+    const chaves=Object.keys(dias),limite=FILT.registro.q?chaves.length:regDias; // pesquisando, mostra tudo
+    box.innerHTML=chaves.slice(0,limite).map(k=>{const [a,m,d]=k.split("-");return bloco(`${d}/${m}/${a}`,n(dias[k]),dias[k],false,calcDesp(DESP.filter(w=>w.dia===k)))}).join("")
+      +(chaves.length>limite?`<button class="chip full" id="rmais" style="width:100%;margin-top:12px">Mostrar mais dias (${chaves.length-limite} dias mais antigos)</button>`:"");
+    if($("rmais"))$("rmais").onclick=()=>{regDias+=14;listaRegistro()};
   }else box.innerHTML=bloco("Resultado",n(h),h,true);
-  box.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{const i=+b.dataset.rv,u=lerHist()[i];confirmar(`Apagar esta venda: ${u.desc||u.linha}, ${fmt(u.total)}? O estoque volta e, se foi fiado, sai da conta da pessoa.`,()=>apagarVenda(i))});
+  box.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{const i=+b.dataset.rv,u=lerHist()[i];confirmar(u.recebidoFiado?`Apagar este recebimento de ${fmt(u.total)} (${u.pessoa})? A pessoa volta a dever esse valor e o dinheiro sai do caixa.`:`Apagar esta venda: ${u.desc||u.linha}, ${fmt(u.total)}? O estoque volta e, se foi fiado, sai da conta da pessoa.`,()=>apagarVenda(i))});
 }
 
 /* Fiados */
@@ -587,20 +645,23 @@ let editF=null,secAberta=null,ultDataF="";
 const infoTxt=p=>{const i=p.info||{};return [i.telefone,i.documento,i.email].filter(Boolean).join(" - ")};
 function renderFiados(){
   const v=$("v-fiados");
+  if(abertaK!==null){aberta=idxPessoa(abertaK);if(aberta<0){aberta=null;abertaK=null}}
   if(aberta!==null){
-    const p=PESSOAS[aberta],s=saldo(p),i=p.info||{},hoje=chaveDia(new Date());
+    const p0=PESSOAS[aberta],ref=()=>PESSOAS[idxPessoa(abertaK)]||p0; // sempre a pessoa atual, mesmo depois de sincronizar
+    let p=p0;const P=()=>(p=ref());
+    const s=saldo(p),i=p.info||{},hoje=chaveDia(new Date());
     const ev=[...p.compras.map((c,k)=>({...c,t:"c",k})),...p.pagos.map((c,k)=>({...c,t:"p",k,total:c.valor,desc:"Pagamento"+(c.forma?` (${c.forma})`:"")}))].sort((a,b)=>b.ts-a.ts);
     const ed=editF!==null?p.compras[editF]:null;
     const vendaEd=ed?lerHist().find(x=>x.ts===ed.ts&&ehFiado(x)):null;
     const travado=!!(vendaEd&&vendaEd.it);
     v.innerHTML=`<div class="top"><button class="back" id="fv">Voltar</button><h2>${esc(p.nome)}</h2><span></span></div>
-      ${infoTxt(p)?`<div class="reg" style="margin:0 0 8px">${esc(infoTxt(p))}${i.telefone?` - <a href="tel:${esc(i.telefone.replace(/[^\\d+]/g,""))}" style="color:var(--green)">Ligar</a>`:""}</div>`:""}
-      <div class="res ${s>0?"bad":"ok"}"><div class="l">${s>0?"Deve":"Em dia"}</div><div class="v">${fmt(Math.max(s,0))}</div></div>
+      ${infoTxt(p)?`<div class="reg" style="margin:0 0 8px">${esc(infoTxt(p))}${i.telefone?` - <a href="tel:${esc(i.telefone.replace(/[^0-9+]/g,""))}" style="color:var(--green)">Ligar</a>`:""}</div>`:""}
+      <div class="res ${s>0?"bad":"ok"}"><div class="l">${s>0?"Deve":s<0?"Tem crédito (pagou a mais)":"Em dia"}</div><div class="v">${fmt(Math.abs(s))}</div></div>
       <details open><summary>${ed?"Editar fiado":"Adicionar fiado (caderno ou novo)"}</summary><div class="form">
         <label class="full">O que foi comprado<input id="fad" autocomplete="off" value="${ed?esc(ed.desc):""}"${travado?" disabled":""}></label>
         <label>Valor<input id="fav" inputmode="decimal" placeholder="12,50" autocomplete="off" value="${ed?precoTxt(ed.total):""}"${travado?" disabled":""}></label>
         <label>Data<input id="fadt" type="date" max="${hoje}" value="${ed?chaveDia(new Date(ed.ts)):(ultDataF||hoje)}"></label>
-        <label class="full">Hora (opcional)<input id="fah" type="time" value="${ed?hhmm(ed.ts):"12:00"}"></label>
+        <label class="full">Hora (opcional)<input id="fah" type="time" value="${ed?hhmm(ed.ts):hhmm(Date.now())}"></label>
         <button class="go full" id="fab">${ed?"Salvar alteração":"Adicionar fiado"}</button>${ed?`<button class="chip full" id="fac">Cancelar edição</button>`:""}</div>
         <div class="reg">${travado?"Esta compra foi feita pelo caixa, com produtos. Só a data pode mudar. ":""}Vai para o Registro de vendas na data escolhida e não mexe no estoque.</div><div class="reg" id="famsg"></div></details>
       <details data-sec="pag" ${secAberta==="pag"?"open":""}><summary>Registrar pagamento</summary><div class="form">
@@ -609,30 +670,42 @@ function renderFiados(){
         <label class="full">Data<input id="fpd" type="date" max="${hoje}" value="${hoje}"></label>
         <button class="go full" id="fpb">Registrar pagamento</button></div>
         <div class="reg" id="fpmsg">Dinheiro recebido hoje entra no caixa. Pagamentos de dias anteriores não entram.</div></details>
-      <details data-sec="info" ${secAberta==="info"?"open":""}><summary>Dados da pessoa (opcional)</summary><div class="form">
+      <details data-sec="info" ${secAberta==="info"?"open":""}><summary>Nome e dados da pessoa</summary><div class="form">
+        <label class="full">Nome<input id="fi0" autocomplete="off" value="${esc(p.nome)}"></label>
         <label>Telefone<input id="fi1" type="tel" autocomplete="off" value="${esc(i.telefone||"")}"></label>
         <label>Documento (CPF, RG...)<input id="fi2" autocomplete="off" value="${esc(i.documento||"")}"></label>
         <label class="full">E-mail<input id="fi3" type="email" autocomplete="off" value="${esc(i.email||"")}"></label>
         <label class="full">Endereço<input id="fi4" autocomplete="off" value="${esc(i.endereco||"")}"></label>
         <label class="full">Observações<input id="fi5" autocomplete="off" value="${esc(i.obs||"")}"></label>
-        <button class="go full" id="fisave">Salvar dados</button></div><div class="reg" id="fimsg"></div></details>
+        <button class="go full" id="fisave">Salvar dados</button>
+        <button class="go full" id="fidel" style="background:var(--bad);color:var(--bg)">Apagar esta conta</button></div><div class="reg" id="fimsg">Para trocar o nome, edite e salve: o histórico continua. Apagar remove a pessoa e o histórico dela.</div></details>
       <h3>Histórico</h3>${ev.length?`<div class="chips" style="margin-bottom:8px"><button class="chip" id="fu">Apagar último registro</button><button class="chip" id="ft">Apagar tudo</button></div>`:""}${barraFiltro("fiado")}<div id="fhl"></div>`;
-    $("fv").onclick=()=>{aberta=null;editF=null;renderFiados()};
+    $("fv").onclick=()=>{aberta=null;abertaK=null;editF=null;renderFiados()};
     v.querySelectorAll("details[data-sec]").forEach(dt=>dt.ontoggle=()=>{if(dt.open)secAberta=dt.dataset.sec;else if(secAberta===dt.dataset.sec)secAberta=null});
     $("fab").onclick=()=>{
       const dtS=$("fadt").value,hS=$("fah").value,desc=$("fad").value.trim(),val=reais($("fav").value);
-      const msg=ed?editaFiado(p,editF,desc,val,dtS,hS):criaFiado(p,desc,val,dtS,hS);
-      if(msg){$("famsg").textContent=msg;return}
+      P();const ke=ed?p.compras.findIndex(c=>c.ts===ed.ts):-1; // acha a compra pela data, não pela posição
+      if(ed&&ke<0){editF=null;renderFiados();$("famsg").textContent="Essa compra mudou em outro aparelho. Confira e tente de novo.";return}
+      const msg=ed?editaFiado(p,ke,desc,val,dtS,hS):criaFiado(p,desc,val,dtS,hS);
+      if(msg){$("famsg").textContent=msg;$("famsg").style.color="var(--bad)";$("famsg").scrollIntoView({block:"center"});return}
       ultDataF=dtS;const foi=ed;editF=null;renderFiados();
       $("famsg").textContent=foi?"Fiado alterado.":"Fiado adicionado e lançado no Registro.";
     };
     if(ed)$("fac").onclick=()=>{editF=null;renderFiados()};
     $("fpb").onclick=()=>{
-      const msg=criaPagamento(p,reais($("fp").value),$("ff").value,$("fpd").value);
-      if(msg){$("fpmsg").textContent=msg;return}
-      secAberta="pag";renderFiados();$("fpmsg").textContent="Pagamento registrado.";
+      P();const val=reais($("fp").value),forma=$("ff").value,dt=$("fpd").value,dev=Math.max(saldo(p),0);
+      const faz=()=>{
+        P();const msg=criaPagamento(p,val,forma,dt);
+        if(msg){$("fpmsg").textContent=msg;$("fpmsg").style.color="var(--bad)";$("fpmsg").scrollIntoView({block:"center"});return}
+        secAberta="pag";renderFiados();$("fpmsg").textContent="Pagamento registrado.";
+      };
+      if(val>dev)confirmar(`${p.nome} deve ${fmt(dev)}. Registrar ${fmt(val)} deixa ${fmt(val-dev)} de crédito para ela usar depois. Confirma?`,faz);
+      else faz();
     };
+    $("fidel").onclick=()=>P()&&confirmar(`Apagar a conta de ${p.nome}? A pessoa, o histórico dela, os fiados lançados à mão e os recebimentos saem do app (e o dinheiro recebido sai do caixa). As vendas feitas pelo caixa continuam no Registro. Não dá para desfazer. Se só mudou o nome, use Salvar dados.`,()=>{apagaPessoa(P());aberta=null;abertaK=null;editF=null;renderFiados()});
     $("fisave").onclick=()=>{
+      P();const msgN=renomeiaPessoa(p,$("fi0").value);if(msgN){$("fimsg").textContent=msgN;return}
+      abertaK=idP(p);
       const inf={telefone:$("fi1").value.trim(),documento:$("fi2").value.trim(),email:$("fi3").value.trim(),endereco:$("fi4").value.trim(),obs:$("fi5").value.trim()};
       Object.keys(inf).forEach(k=>{if(!inf[k])delete inf[k]});
       if(Object.keys(inf).length)p.info=inf;else delete p.info;
@@ -640,23 +713,27 @@ function renderFiados(){
     };
     const manual=e=>lerHist().some(x=>x.manual&&x.ts===e.ts&&ehFiado(x));
     const tirar=e=>{
+      P();e={...e,k:(e.t==="c"?p.compras:p.pagos).findIndex(c=>c.ts===e.ts)};
+      if(e.k<0){renderFiados();return}
       if(e.t==="c"){
-        const c=p.compras[e.k],h=lerHist(),j=h.findIndex(x=>x.manual&&x.ts===c.ts&&ehFiado(x));
+        const c=p.compras[e.k],h=lerHist(),j=h.findIndex(x=>x.ts===c.ts&&ehFiado(x));
+        if(j>=0&&!h[j].manual){apagarVenda(j);renderFiados();return} // venda do caixa: sai do Registro e o estoque volta
         if(j>=0){h.splice(j,1);salvarHist(h)}
         p.compras.splice(e.k,1);
       }else{
         const pg=p.pagos[e.k];
-        CAIXA=CAIXA.filter(m=>!(m.tipo==="fiado"&&m.ref===norm(p.nome)+":"+pg.ts));guardar("mm_caixa",CAIXA);
+        CAIXA=CAIXA.filter(m=>!(m.tipo==="fiado"&&m.ref===idP(p)+":"+pg.ts));guardar("mm_caixa",CAIXA);
+        salvarHist(lerHist().filter(x=>!(x.recebidoFiado&&x.ref===idP(p)+":"+pg.ts)));
         p.pagos.splice(e.k,1);
       }
       guardar("mm_pessoas",PESSOAS);renderFiados();
     };
-    const aviso=e=>e.t==="c"?`Remover da conta de ${p.nome}: ${e.desc}, ${fmt(e.total)}? O valor sai da dívida.${manual(e)?" Ele também sai do Registro de vendas.":" O Registro de vendas não muda."}`:`Remover o pagamento de ${fmt(e.total)} da conta de ${p.nome}? A dívida volta a subir.${e.caixa?" O dinheiro também sai do caixa.":""}`;
+    const aviso=e=>e.t==="c"?`Remover da conta de ${p.nome}: ${e.desc}, ${fmt(e.total)}? O valor sai da dívida e a linha sai do Registro de vendas.${manual(e)?"":" Como foi uma venda do caixa, o estoque dos produtos volta."}`:`Remover o pagamento de ${fmt(e.total)} da conta de ${p.nome}? A dívida volta a subir. O recebimento também sai do Registro.${e.caixa?" O dinheiro também sai do caixa.":""}`;
     if(ev.length){
       $("fu").onclick=()=>confirmar(aviso(ev[0]),()=>tirar(ev[0]));
-      $("ft").onclick=()=>confirmar(`Apagar TODO o histórico de ${p.nome}? A dívida zera, os fiados lançados à mão saem do Registro e os pagamentos em dinheiro saem do caixa. Não dá para desfazer.`,()=>{
-        salvarHist(lerHist().filter(x=>!(x.manual&&x.metodo==="Fiado - "+p.nome)));
-        CAIXA=CAIXA.filter(m=>!(m.tipo==="fiado"&&String(m.ref||"").startsWith(norm(p.nome)+":")));guardar("mm_caixa",CAIXA);
+      $("ft").onclick=()=>confirmar(`Apagar TODO o histórico de ${p.nome}, em todos os aparelhos? A dívida zera, os fiados lançados à mão saem do Registro (vendas do caixa continuam lá) e os pagamentos em dinheiro saem do caixa. Não dá para desfazer.`,()=>{
+        P();salvarHist(lerHist().filter(x=>!((x.manual&&daPessoa(x,p))||(x.recebidoFiado&&daPessoa(x,p)))));
+        CAIXA=CAIXA.filter(m=>!(m.tipo==="fiado"&&String(m.ref||"").startsWith(idP(p)+":")));guardar("mm_caixa",CAIXA);
         p.compras=[];p.pagos=[];guardar("mm_pessoas",PESSOAS);renderFiados();
       });
     }
@@ -675,13 +752,17 @@ function renderFiados(){
   const lista=()=>{
     const q=norm(FILT.pessoas.q),ult=p=>Math.max(0,...p.compras.map(c=>c.ts),...p.pagos.map(c=>c.ts));
     const f={divida:(x,y)=>saldo(y.p)-saldo(x.p),menor:(x,y)=>saldo(x.p)-saldo(y.p),gasto:(x,y)=>gastoTotal(y.p)-gastoTotal(x.p),az:(x,y)=>norm(x.p.nome).localeCompare(norm(y.p.nome)),recente:(x,y)=>ult(y.p)-ult(x.p)}[FILT.pessoas.o];
-    const r=PESSOAS.map((p,i)=>({p,i})).filter(x=>!q||norm(x.p.nome+" "+infoTxt(x.p)).includes(q)).sort(f).map(({p,i})=>{const s=saldo(p);return `<button class="pessoa" data-a="${i}"><span>${esc(p.nome)}${infoTxt(p)?`<small>${esc(infoTxt(p))}</small>`:""}</span><span class="deve${s>0?"":" zero"}">${s>0?fmt(s):"Em dia"}</span></button>`}).join("");
+    const r=PESSOAS.map((p,i)=>({p,i})).filter(x=>!q||norm(x.p.nome+" "+infoTxt(x.p)).includes(q)).sort(f).map(({p,i})=>{const s=saldo(p);return `<button class="pessoa" data-a="${i}"><span>${esc(p.nome)}${infoTxt(p)?`<small>${esc(infoTxt(p))}</small>`:""}</span><span class="deve${s>0?"":" zero"}">${s>0?fmt(s):s<0?"Crédito "+fmt(-s):"Em dia"}</span></button>`}).join("");
     $("flista").innerHTML=r||`<div class="vazio">${PESSOAS.length?"Ninguém encontrado.":"Nenhuma pessoa cadastrada ainda."}</div>`;
   };
   lista();
   ligaFiltro("pessoas",lista);
-  $("flista").onclick=e=>{const b=e.target.closest("[data-a]");if(b){aberta=+b.dataset.a;editF=null;renderFiados()}};
-  $("fa").onclick=()=>{const n=$("fn").value.trim();if(!n)return;PESSOAS.push({nome:n,compras:[],pagos:[]});guardar("mm_pessoas",PESSOAS);renderFiados()};
+  $("flista").onclick=e=>{const b=e.target.closest("[data-a]");if(b){aberta=+b.dataset.a;abertaK=idP(PESSOAS[aberta]);editF=null;renderFiados()}};
+  $("fa").onclick=()=>{
+    const n=$("fn").value.trim();if(!n)return;
+    if(PESSOAS.some(q=>norm(q.nome)===norm(n))){aviso(`Já existe uma pessoa chamada ${n}.`);return}
+    PESSOAS.push({id:novoIdP(n),nome:n,compras:[],pagos:[]});guardar("mm_pessoas",PESSOAS);renderFiados();
+  };
 }
 
 
@@ -734,31 +815,62 @@ function apagarVenda(i){
   const h=lerHist(),u=h.splice(i,1)[0];if(!u)return;
   if(u.it){Object.entries(u.it).forEach(([i,q])=>{const p=PRODUTOS[i];if(p){if(subs(p).length)p[5]=Math.max(0,pend(p)-q);else p[2]+=q}});guardar("mm_prod",PRODUTOS)}
   if(/^Fiado/.test(u.metodo)){PESSOAS.forEach(p=>{p.compras=p.compras.filter(c=>c.ts!==u.ts)});guardar("mm_pessoas",PESSOAS)}
+  if(u.recebidoFiado){ // desfazer o recebimento: a pessoa volta a dever e o dinheiro sai do caixa
+    const p=PESSOAS.find(q=>q.nome===u.pessoa);
+    if(p){const k=p.pagos.findIndex(c=>c.ts===u.pagTs);if(k>=0){p.pagos.splice(k,1);guardar("mm_pessoas",PESSOAS)}}
+    CAIXA=CAIXA.filter(m=>!(m.tipo==="fiado"&&m.ref===u.ref));
+  }
   CAIXA=CAIXA.filter(m=>!(m.tipo==="venda"&&m.ref===String(u.ts)));guardar("mm_caixa",CAIXA);
   salvarHist(h);renderRegistro();renderHoje();
 }
 
 /* Pedidos guardados (mesas) */
-let mesas=carregar("mm_mesas",[]); // [{nome, cart, extras}]
-const descMesa=m=>Object.entries(m.cart).map(([i,q])=>`${q} ${PRODUTOS[i][0]}`).concat(m.extras.map(x=>x.desc)).join(", ");
-const totMesa=m=>Object.entries(m.cart).reduce((s,[i,q])=>s+PRODUTOS[i][1]*q,0)+m.extras.reduce((s,x)=>s+x.valor,0);
+// Cada mesa tem um id único (antes era o nome "Mesa 1": dois aparelhos criando "Mesa 1" juntos apagavam um ao outro)
+let mesas=carregar("mm_mesas",[]); // [{id, nome, ts, ap, cart, extras}]
+const idMesa=m=>m.id||m.nome; // mesas antigas, sem id, continuam com o nome como identificador
+const descMesa=m=>Object.entries(m.cart).map(([i,q])=>`${q} ${PRODUTOS[i]?PRODUTOS[i][0]:"?"}`).concat(m.extras.map(x=>x.desc)).join(", ");
+const totMesa=m=>Object.entries(m.cart).reduce((s,[i,q])=>s+(PRODUTOS[i]?PRODUTOS[i][1]*q:0),0)+m.extras.reduce((s,x)=>s+x.valor,0);
 function proxNome(){let n=1;while(mesas.some(m=>m.nome==="Mesa "+n))n++;return"Mesa "+n}
+function novaMesa(){
+  let ts=Date.now();while(mesas.some(m=>m.ts===ts))ts++;
+  return {id:"m"+ts.toString(36)+Math.random().toString(36).slice(2,6),nome:proxNome(),ts,ap:carregar("mm_nomeap","")||"",cart:{...cart},extras:[...extras]};
+}
 function renderMesas(){
+  const vistos={};
   $("mesas").innerHTML=`<button class="guardar" id="gp"${itens()?"":" disabled"}>Guardar pedido</button>`+
-    mesas.map((m,i)=>`<button class="mesa" data-mesa="${i}"><b>${esc(m.nome)}</b><span class="mt">${fmt(totMesa(m))}</span><small>${esc(descMesa(m))}</small></button>`).join("");
+    [...mesas].sort((a,b)=>(a.ts||0)-(b.ts||0)).map(m=>{
+      vistos[m.nome]=(vistos[m.nome]||0)+1; // dois aparelhos podem ter criado o mesmo número sem se ver
+      const nome=vistos[m.nome]>1?`${m.nome} (${vistos[m.nome]})`:m.nome;
+      return `<button class="mesa" data-mid="${esc(idMesa(m))}"><b>${esc(nome)}</b><span class="mt">${fmt(totMesa(m))}</span><small>${esc(descMesa(m))}</small>${m.ap?`<small class="ap">${esc(m.ap)}</small>`:""}</button>`;
+    }).join("");
 }
 function guardarPedido(){
   if(!itens())return;
-  mesas.push({nome:proxNome(),cart:{...cart},extras:[...extras]});
+  mesas.push(novaMesa());
   cart={};extras=[];guardar("mm_mesas",mesas);renderGrid();renderBar();
+  if(sync.ligado)agendar(0);
 }
-function abrirMesa(i){
-  // se já há um pedido em andamento, ele é guardado numa nova mesa para não se perder
-  if(itens())mesas.push({nome:proxNome(),cart:{...cart},extras:[...extras]});
-  const m=mesas.splice(i,1)[0];
-  cart={...m.cart};extras=[...m.extras];guardar("mm_mesas",mesas);renderGrid();renderBar();
+let abrindoMesa=false;
+async function abrirMesa(mid){
+  if(abrindoMesa)return;abrindoMesa=true;
+  try{
+    // confere com o servidor antes: se outro aparelho já abriu essa mesa, ela não existe mais
+    if(sync.ligado){mostraSinc("sync");try{await sincronizar()}catch(e){}}
+    const i=mesas.findIndex(m=>idMesa(m)===mid);
+    if(i<0){aviso("Essa mesa já foi aberta em outro aparelho.");renderBar();return}
+    if(itens())mesas.push(novaMesa()); // o pedido em andamento é guardado para não se perder
+    const m=mesas.splice(mesas.findIndex(x=>idMesa(x)===mid),1)[0];
+    cart={...m.cart};extras=[...m.extras];guardar("mm_mesas",mesas);
+    if(busca){busca="";$("bc").value="";$("bcl").hidden=true}
+    renderGrid();renderBar();
+    if(sync.ligado)await sincronizar(); // avisa o servidor logo, para o outro aparelho não abrir também
+  }finally{abrindoMesa=false}
 }
-$("mesas").onclick=e=>{const b=e.target.closest("button");if(!b||b.disabled)return;if(b.id==="gp")guardarPedido();else abrirMesa(+b.dataset.mesa)};
+$("mesas").onclick=e=>{const b=e.target.closest("button");if(!b||b.disabled)return;if(b.id==="gp")guardarPedido();else abrirMesa(b.dataset.mid)};
+let avisoTimer=null;
+function aviso(txt){ // recado curto no rodapé, some sozinho
+  const a=$("toast");a.textContent=txt;a.hidden=false;clearTimeout(avisoTimer);avisoTimer=setTimeout(()=>{a.hidden=true},4000);
+}
 
 $("limparTudo").onclick=()=>confirmar("Retirar todos os itens do pedido atual?",()=>{cart={};extras=[];renderGrid();renderBar()});
 
@@ -812,7 +924,7 @@ function listaGastos(){
 }
 
 /* Menu */
-const MENU=[["catalogo","Catálogo","Vender e montar pedidos"],["estoque","Estoque","Quantidades e preços"],["registro","Registro","Vendas e totais do dia"],["gastos","Gastos","Anotar o que foi gasto"],["fiados","Fiados","Contas de cada pessoa"],["maq","Maquininhas","Taxas e conta que recebe"],["backup","Backup","Salvar tudo em arquivo TXT"],["disp","Dispositivos","Quem está conectado e senha"],["caixa","Caixa","Saldo, notas e moedas"],["novidades","Novidades","O que mudou em cada versão"]];
+const MENU=[["catalogo","Catálogo","Vender e montar pedidos"],["estoque","Estoque","Quantidades e preços"],["registro","Registro","Vendas e totais do dia"],["gastos","Gastos","Anotar o que foi gasto"],["fiados","Fiados","Contas de cada pessoa"],["maq","Maquininhas","Taxas e conta que recebe"],["backup","Backup","Salvar tudo em arquivo TXT"],["disp","Dispositivos","Quem está conectado e senha"],["caixa","Caixa","Saldo, notas e moedas"],["novidades","Novidades","O que mudou em cada versão"],["tutorial","Tutorial","Como usar cada parte do app"]];
 let atual="catalogo";
 const ICO={
   catalogo:'<path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
@@ -824,13 +936,14 @@ const ICO={
   backup:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/>',
   disp:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
   novidades:'<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>',
-  caixa:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>'
+  caixa:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
+  tutorial:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z"/><path d="M4 19a2 2 0 0 1 2-2h13M9 7h6M9 11h4"/>'
 };
 $("menuBtn").onclick=()=>{
   const ag=new Date(),h=ag.getHours(),sau=h<12?"Bom dia":h<18?"Boa tarde":"Boa noite",hoje=chaveDia(ag);
   $("hsub").textContent=`${sau}! Hoje é ${ag.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})}.`;
   const ld=lucroDia(hoje),tg=GASTOS.filter(g=>g.dia===hoje).reduce((a,g)=>a+g.valor,0),ab=contasAbertas(),dsp=calcDesp(DESP.filter(d=>d.dia===hoje));
-  $("menustats").innerHTML=`<button class="stat" data-go="registro"><span>Vendas hoje</span><b>${fmt(ld.bt)}</b></button><button class="stat" data-go="registro"><span>Lucro hoje</span><b style="${ld.lucro<0?"color:var(--bad)":""}">${fmt(ld.lucro)}</b></button><button class="stat" data-go="gastos"><span>Gastos hoje</span><b>${fmt(tg)}</b></button><button class="stat" data-go="caixa"><span>Dinheiro no caixa</span><b>${fmt(saldoCaixa())}</b></button><button class="stat" data-go="estoque"><span>Desperdício hoje</span><b>${fmt(dsp)}</b></button><button class="stat${ab?" bad":""}" data-go="contas"><span>Contas</span><b>${ab?ab+" em aberto":"Em dia"}</b></button>`;
+  $("menustats").innerHTML=`<button class="stat" data-go="registro"><span>Entrou hoje</span><b>${fmt(ld.bt)}</b></button><button class="stat" data-go="registro"><span>Lucro hoje</span><b style="${ld.lucro<0?"color:var(--bad)":""}">${fmt(ld.lucro)}</b></button><button class="stat" data-go="gastos"><span>Gastos hoje</span><b>${fmt(tg)}</b></button><button class="stat" data-go="caixa"><span>Dinheiro no caixa</span><b>${fmt(saldoCaixa())}</b></button><button class="stat" data-go="estoque"><span>Desperdício hoje</span><b>${fmt(dsp)}</b></button><button class="stat${ab?" bad":""}" data-go="contas"><span>Contas</span><b>${ab?ab+" em aberto":"Em dia"}</b></button>`;
   $("menugrid").innerHTML=MENU.map(([v,n,d])=>`<button class="mbtn${v===atual?" on":""}" data-v="${v}">${v==="estoque"&&pendTotal()?`<i class="dot">${pendTotal()}</i>`:""}<span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[v]}</svg></span><b>${n}</b><span class="md">${d}</span></button>`).join("");
   $("menu").classList.add("open");
 };
@@ -939,7 +1052,9 @@ function renderContas(){
   v.querySelectorAll("[data-ok]").forEach(b=>b.onclick=()=>{
     const [id,mes]=b.dataset.ok.split("|"),c=CONTAS.find(x=>x.id===id),val=reais($("cv").value);
     if(val<=0){$("cv").focus();return}
-    perguntarTipo(`${c.nome}, ${fmt(val)}: este gasto é da empresa ou pessoal?`,tipo=>{
+    perguntarTipo(`${c.nome}, ${fmt(val)}: este gasto é da empresa ou pessoal?`,async tipo=>{
+    if(sync.ligado){try{await sincronizar()}catch(e){}}
+    if(PAGAS.some(x=>x.cid===id&&x.mes===mes)){pagKey=null;renderContas();aviso(`${c.nome} já foi paga em outro aparelho.`);return}
     const d=new Date(),pid="p"+d.getTime();
     PAGAS.push({pid,cid:id,nome:c.nome,mes,venc:dm(vencDe(c,mes)),valor:val,ts:d.getTime()});
     GASTOS.push({ts:d.getTime(),dia:chaveDia(d),valor:val,local:c.nome,pid,tipo});
@@ -1006,7 +1121,7 @@ function textoBackup(){
     [...p.compras.map(c=>({...c,t:"c"})),...p.pagos.map(c=>({...c,t:"p",total:c.valor,desc:"Pagamento"}))].sort((a,b)=>a.ts-b.ts).forEach(e=>L.push(`   ${dhf(e.ts)} | ${e.desc} | ${e.t==="c"?"":"-"}${fmt(e.total)}`));
   });
   sec(`ESTOQUE (${PRODUTOS.filter(p=>p[3]).length} produtos)`);
-  PRODUTOS.forEach(p=>{if(p[3])L.push(`${p[0]} | preço ${fmt(p[1])}${custoDe(p)?` | custo ${fmt(custoDe(p))}`:""} | estoque ${p[2]}`+(subs(p).length?` (${subs(p).map(x=>x.nome+" "+x.qtd).join(", ")})`:"")+(pend(p)?` | ${pend(p)} a distribuir`:""))});
+  PRODUTOS.forEach(p=>{if(p[3])L.push(`${p[0]} | preço ${fmt(p[1])}${custoDe(p)?` | custo ${fmt(custoDe(p))}`:""} | estoque ${p[2]}`+(subs(p).length?` (${subs(p).map(x=>x.nome+" "+x.qtd+(x.custo>0?", custo "+fmt(x.custo):"")).join("; ")})`:"")+(pend(p)?` | ${pend(p)} a distribuir`:""))});
   sec(`CAIXA (saldo ${fmt(saldoCaixa())})`);
   CAIXA.forEach(m=>L.push(`${dhf(m.ts)} | ${ROT_CAIXA[m.tipo]}${m.motivo?": "+m.motivo:""} | ${m.valor>0?"+":""}${fmt(m.valor)}`));
   sec(`CONTAGENS DE NOTAS E MOEDAS (${CONTAGENS.length})`);
@@ -1036,6 +1151,18 @@ async function salvarBackup(){
     mostraTexto(txt,e&&e.code==="declined"?"Salvamento cancelado. Se quiser, copie o texto abaixo.":"Não consegui salvar o arquivo. Copie o texto abaixo e cole no Bloco de Notas.");
   }
 }
+function leituraDe(d){ // os dados de um backup no formato da sincronização, sem mexer no app
+  const salvo=[PRODUTOS,PESSOAS,GASTOS,CONTAS,PAGAS,MAQ,mesas,CAIXA,CONTAGENS,DESP];
+  PRODUTOS=d.produtos;PESSOAS=d.pessoas;GASTOS=d.gastos;CONTAS=d.contas;PAGAS=d.pagas;MAQ=d.maq;mesas=d.mesas||[];CAIXA=d.caixa||[];CONTAGENS=d.contagens||[];DESP=d.desp||[];
+  try{return leitura(d.vendas)}
+  finally{[PRODUTOS,PESSOAS,GASTOS,CONTAS,PAGAS,MAQ,mesas,CAIXA,CONTAGENS,DESP]=salvo}
+}
+function recuperar(d){ // junta: o que está no backup e não está no app volta; nada é apagado
+  const cur=leitura(),bk=leituraDe(d),st=clona(cur);let n=0;
+  COLS.forEach(c=>{for(const id in bk[c])if(!(id in st[c])){st[c][id]=bk[c][id];n++}});
+  hidratar(st);refrescaTela();renderBackup();
+  $("bkmsg").textContent=n?`${n} registro${n>1?"s":""} recuperado${n>1?"s":""} do backup. Nada foi apagado.`:"Nada para recuperar: tudo do backup já está no app.";
+}
 function restaurar(d){
   PRODUTOS=d.produtos;guardar("mm_prod",PRODUTOS);salvarHist(d.vendas);
   PESSOAS=d.pessoas;guardar("mm_pessoas",PESSOAS);GASTOS=d.gastos;guardar("mm_gastos",GASTOS);
@@ -1064,7 +1191,10 @@ function renderBackup(){
       let d=null;try{d=JSON.parse(m[1])}catch(x){}
       const ok=d&&d.app==="mm-caixa"&&["produtos","vendas","pessoas","gastos","contas","pagas"].every(k=>Array.isArray(d[k]))&&d.maq&&Array.isArray(d.maq.lista);
       if(!ok){$("bkmsg").textContent="Esse arquivo não parece um backup do M&M Delícias.";return}
-      confirmar(`Restaurar o backup de ${dhf(d.gerado)}? Isso SUBSTITUI os dados atuais deste celular. O backup tem ${d.vendas.length} vendas, ${d.gastos.length} gastos e ${d.pessoas.length} pessoas no fiado.`,()=>restaurar(d));
+      escolha(`Backup de ${dhf(d.gerado)}`,`Tem ${d.vendas.length} vendas, ${d.gastos.length} gastos e ${d.pessoas.length} pessoas no fiado.\n\nRecuperar o que falta: traz de volta o que está no backup e não está no app, sem apagar nada do que foi lançado depois.\n\nSubstituir tudo: o app volta a ser exatamente o backup, EM TODOS OS APARELHOS. O que foi lançado depois do backup é apagado.`,[
+        {t:"Recuperar o que falta (recomendado)",f:()=>recuperar(d)},
+        {t:"Substituir tudo",f:()=>confirmar(`Substituir TUDO pelo backup de ${dhf(d.gerado)}? Vendas, fiados, gastos e caixa lançados depois dele serão apagados em todos os aparelhos. Não dá para desfazer.`,()=>restaurar(d))},
+        {t:"Cancelar",f:()=>{}}]);
     };
     r.readAsText(f);
   };
@@ -1075,17 +1205,33 @@ const semServidor=()=>location.protocol==="file:"?"Você abriu o arquivo direto 
 async function api(url,opts={}){
   const r=await fetch(url,{credentials:"same-origin",headers:{"Content-Type":"application/json"},method:opts.method||"GET",body:opts.body?JSON.stringify(opts.body):undefined});
   let d=null;try{d=await r.json()}catch(e){}
-  if(r.status===401&&url!=="/api/login"){sync.ligado=false;$("login").hidden=false;$("lmsg").textContent="Sua sessão terminou. Entre de novo."}
+  if(r.status===401&&url!=="/api/login"){sync.ligado=false;try{localStorage.removeItem("mm_entrou")}catch(e){}$("login").hidden=false;$("lmsg").textContent="Sua sessão terminou. Entre de novo."}
   return {ok:r.ok,status:r.status,d};
 }
+// Aparelho que entrou com "Manter login" abre direto, mesmo sem internet ou com o servidor dormindo.
+// A sessão é conferida em segundo plano; se o servidor disser que ela acabou, aí sim pede a senha.
+const entrouAntes=()=>{try{return localStorage.getItem("mm_entrou")==="1"}catch(e){return false}};
+let conferindo=false;
 async function iniciarSessao(){
+  if(conferindo)return;conferindo=true;
+  const direto=entrouAntes();
+  if(direto){$("login").hidden=true;if(!sync.ligado)mostraSinc("sync")}
   try{
     const r=await api("/api/eu");
-    if(r.ok){$("login").hidden=true;$("lmsg").textContent="";iniciarSync();mostraNovidadesSeNovas()}
-    else if(r.status!==401){$("login").hidden=false;$("lmsg").textContent="Não consegui falar com o servidor."}
+    if(r.ok){
+      $("login").hidden=true;$("lmsg").textContent="";iniciarSync();mostraNovidadesSeNovas();
+      if(!direto)marcaManter(); // aparelhos que já tinham "Manter login" antes desta versão
+    }
+    else if(r.status!==401){if(direto)mostraSinc("erro");else{$("login").hidden=false;$("lmsg").textContent="Não consegui falar com o servidor."}}
     else{$("login").hidden=false;if($("lmsg").textContent==="Verificando...")$("lmsg").textContent=""}
-  }catch(e){$("login").hidden=false;$("lmsg").textContent=semServidor()}
+  }catch(e){if(direto)mostraSinc("erro");else{$("login").hidden=false;$("lmsg").textContent=semServidor()}}
+  finally{conferindo=false}
 }
+async function marcaManter(){ // descobre pelo servidor se este aparelho entrou com "Manter login"
+  try{const r=await api("/api/dispositivos");if(r.ok&&r.d.dispositivos.some(d=>d.atual&&d.mantido))localStorage.setItem("mm_entrou","1")}catch(e){}
+}
+// enquanto o app abriu sem servidor, tenta de novo de tempos em tempos
+setInterval(()=>{if(!document.hidden&&entrouAntes()&&!sync.ligado&&$("login").hidden)iniciarSessao()},15000);
 $("lnome").value=carregar("mm_nomeap","");
 $("lentrar").onclick=async()=>{
   const senha=$("lsenha").value;if(!senha){$("lsenha").focus();return}
@@ -1094,6 +1240,7 @@ $("lentrar").onclick=async()=>{
     const r=await api("/api/login",{method:"POST",body:{senha,manter:$("lmanter").checked,nome:$("lnome").value.trim()}});
     if(!r.ok){$("lmsg").textContent=(r.d&&r.d.erro)||"Não foi possível entrar.";return}
     guardar("mm_nomeap",$("lnome").value.trim());
+    try{if($("lmanter").checked)localStorage.setItem("mm_entrou","1");else localStorage.removeItem("mm_entrou")}catch(e){}
     $("lsenha").value="";$("lmsg").textContent="";$("login").hidden=true;iniciarSync();mostraNovidadesSeNovas();
   }catch(e){$("lmsg").textContent=semServidor()}
   finally{$("lentrar").disabled=false}
@@ -1103,7 +1250,7 @@ $("lver").onclick=()=>{
   const i=$("lsenha"),ver=i.type==="password";
   i.type=ver?"text":"password";$("lver").textContent=ver?"Ocultar":"Mostrar";$("lver").setAttribute("aria-label",ver?"Ocultar senha":"Mostrar senha");
 };
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)iniciarSessao()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!sync.ligado)iniciarSessao()});
 
 async function renderDisp(){
   const v=$("v-disp");
@@ -1117,7 +1264,7 @@ async function renderDisp(){
     <div class="reg" id="smsg2">Ao trocar a senha, todos os outros aparelhos são desconectados.</div>`;
   v.querySelectorAll("[data-dx]").forEach(b=>b.onclick=()=>confirmar(`Desconectar "${b.dataset.dn}"? Esse aparelho vai precisar entrar de novo com a senha.`,async()=>{await api("/api/dispositivos/"+b.dataset.dx,{method:"DELETE"});renderDisp()}));
   $("dout").onclick=()=>confirmar("Desconectar todos os outros aparelhos? Só este continua conectado.",async()=>{await api("/api/dispositivos/sair-outros",{method:"POST"});renderDisp()});
-  $("dsair").onclick=async()=>{sync.ligado=false;await api("/api/logout",{method:"POST"});$("menu").classList.remove("open");$("lmsg").textContent="Você saiu.";$("login").hidden=false};
+  $("dsair").onclick=async()=>{sync.ligado=false;try{localStorage.removeItem("mm_entrou")}catch(e){}await api("/api/logout",{method:"POST"});$("menu").classList.remove("open");$("lmsg").textContent="Você saiu.";$("login").hidden=false};
   $("sver").onchange=e=>{["sa","sn1","sn2"].forEach(id=>$(id).type=e.target.checked?"text":"password")};
   $("ss").onclick=async()=>{
     const a=$("sa").value,n=$("sn1").value;
@@ -1133,20 +1280,30 @@ async function renderDisp(){
 let CAIXA=carregar("mm_caixa",[]),CONTAGENS=carregar("mm_contagens",[]),DESP=carregar("mm_desp",[]);
 let wAberto=null,contagem=null;
 const NOTAS_BRL=[20000,10000,5000,2000,1000,500,200],MOEDAS_BRL=[100,50,25,10,5,1];
-const ROT_CAIXA={inicial:"Saldo inicial",adicionar:"Adicionou ao caixa",retirar:"Retirou do caixa",venda:"Venda em dinheiro",fiado:"Pagamento de fiado"};
+const ROT_CAIXA={inicial:"Abertura do dia",adicionar:"Adicionou ao caixa",retirar:"Retirou do caixa",venda:"Venda em dinheiro",fiado:"Pagamento de fiado"};
 const custoDe=p=>p[7]||0;
+const custoSub=(p,x)=>x&&x.custo>0?x.custo:custoDe(p); // subdivisão sem custo usa o custo do produto
+function custoVenda(p){ // custo de 1 unidade vendida sem saber qual subdivisão foi: média pelo estoque
+  const sp=subs(p);if(!sp.some(x=>x.custo>0))return custoDe(p);
+  const tot=sp.reduce((a,x)=>a+x.qtd,0);
+  if(!tot)return Math.round(sp.reduce((a,x)=>a+custoSub(p,x),0)/sp.length);
+  return Math.round(sp.reduce((a,x)=>a+custoSub(p,x)*x.qtd,0)/tot);
+}
 const saldoCaixa=()=>CAIXA.reduce((a,m)=>a+m.valor,0);
 const somaContagem=q=>Object.entries(q).reduce((a,[v,n])=>a+(+v)*(n||0),0);
 const calcDesp=l=>l.reduce((a,d)=>a+d.valor,0);
 const ehFiado=x=>/^Fiado/.test(x.metodo||"");
 const hhmm=ts=>{const d=new Date(ts);return p2(d.getHours())+":"+p2(d.getMinutes())};
-function calcVendas(l){ // totais de uma lista de vendas; consumo pessoal não conta como venda
-  const r={bt:0,tx:0,fi:0,cu:0,lv:0,cons:0,sem:0,n:0};
+function calcVendas(l){ // totais de uma lista de vendas
+  // consumo pessoal não é venda; fiado só conta quando for recebido ("Recebido de ...")
+  const r={bt:0,tx:0,fi:0,cu:0,lv:0,cons:0,sem:0,n:0,rec:0,semRec:0};
   l.forEach(x=>{
     const taxa=x.maq?x.total-x.liquido:0;
     if(x.consumo){r.cons+=x.custo||0;return}
-    r.bt+=x.total;r.tx+=taxa;r.n++;
-    if(ehFiado(x))r.fi+=x.total;
+    if(ehFiado(x)){r.fi+=x.total;return}
+    r.bt+=x.total;r.tx+=taxa;
+    if(x.recebidoFiado){r.rec+=x.total;r.cu+=x.custo||0;r.lv+=x.total-taxa-(x.custo||0);if(x.custo===undefined)r.semRec++;return}
+    r.n++;
     if(x.custo!==undefined){r.cu+=x.custo;r.lv+=x.total-taxa-x.custo}else r.sem++;
   });
   return r;
@@ -1155,24 +1312,28 @@ function lucroDia(dia){
   const c=calcVendas(lerHist().filter(x=>x.dia===dia)),dp=calcDesp(DESP.filter(d=>d.dia===dia));
   return {...c,desp:dp,lucro:c.lv-c.cons-dp};
 }
+function tsMinuto(ms){ // espalha o lançamento dentro do minuto escolhido (segundos e milésimos aleatórios), sem passar de agora
+  return Math.min(ms+Math.floor(Math.random()*60000),Date.now());
+}
 function tsLivre(ms,ignorar){ // evita duas vendas com o mesmo instante
   const ocupado=t=>lerHist().some(x=>x.ts===t&&x.ts!==ignorar)||PESSOAS.some(q=>q.compras.some(c=>c.ts===t&&c.ts!==ignorar));
   while(ocupado(ms))ms+=1000;
   return ms;
 }
-function dataHora(dataStr,horaStr){
+function dataHora(dataStr,horaStr){ // hoje com hora ainda por vir vira "agora"; só dia futuro é erro
   const [a,m,d]=dataStr.split("-").map(Number),[hh,mm]=(horaStr||"12:00").split(":").map(Number);
-  return new Date(a,m-1,d,hh||0,mm||0).getTime();
+  const t=new Date(a,m-1,d,hh||0,mm||0).getTime();
+  return dataStr===chaveDia(new Date())?Math.min(t,Date.now()):t;
 }
 function vendaFiado(p,ts,desc,valor){
   const d=new Date(ts);
-  return {ts,dia:chaveDia(d),linha:`${p2(d.getDate())}/${p2(d.getMonth()+1)} - ${hhmm(ts)} | ${desc} | ${fmt(valor)} | Fiado - ${p.nome}`,desc,total:valor,metodo:"Fiado - "+p.nome,manual:true};
+  return {ts,dia:chaveDia(d),linha:`${p2(d.getDate())}/${p2(d.getMonth()+1)} - ${hhmm(ts)} | ${desc} | ${fmt(valor)} | Fiado - ${p.nome}`,desc,total:valor,metodo:"Fiado - "+p.nome,manual:true,pid:idP(p)};
 }
 function criaFiado(p,desc,valor,dataStr,horaStr){ // devolve uma mensagem de erro, ou null se deu certo
   if(!desc||!(valor>0)||!dataStr)return "Informe o que foi comprado, o valor e a data.";
   const ms=dataHora(dataStr,horaStr);
   if(ms>Date.now())return "A data está no futuro. Confira o dia.";
-  const ts=tsLivre(ms);
+  const ts=tsLivre(tsMinuto(ms));
   p.compras.push({ts,desc,total:valor});
   const h=lerHist();h.push(vendaFiado(p,ts,desc,valor));h.sort((a,b)=>(a.ts||0)-(b.ts||0));salvarHist(h);
   guardar("mm_pessoas",PESSOAS);
@@ -1186,26 +1347,86 @@ function editaFiado(p,k,desc,valor,dataStr,horaStr){
   if(!dataStr)return "Informe a data.";
   const ms=dataHora(dataStr,horaStr);
   if(ms>Date.now())return "A data está no futuro. Confira o dia.";
-  const velho=c.ts,mesmo=chaveDia(new Date(velho))===dataStr&&hhmm(velho)===(horaStr||"12:00");
-  const ts=mesmo?velho:tsLivre(ms,velho);
+  const velho=c.ts,mesmo=chaveDia(new Date(velho))===dataStr&&hhmm(velho)===(horaStr||hhmm(velho));
+  const ts=mesmo?velho:tsLivre(tsMinuto(ms),velho);
   const nd=travado?c.desc:desc,nt=travado?c.total:valor;
-  p.compras[k]={...c,ts,desc:nd,total:nt};
-  if(i>=0){const d=new Date(ts);h[i]={...h[i],ts,dia:chaveDia(d),desc:nd,total:nt,linha:`${p2(d.getDate())}/${p2(d.getMonth()+1)} - ${hhmm(ts)} | ${nd} | ${fmt(nt)} | ${h[i].metodo}`}}
+  const chave=c.k||velho; // identificador fixo: dois aparelhos editando o mesmo lançamento não o duplicam
+  p.compras[k]={...c,ts,desc:nd,total:nt};if(ts!==velho)p.compras[k].k=chave;
+  if(i>=0){const d=new Date(ts);h[i]={...h[i],ts,dia:chaveDia(d),desc:nd,total:nt,...(ts!==velho?{k:h[i].k||velho}:{}),linha:`${p2(d.getDate())}/${p2(d.getMonth()+1)} - ${hhmm(ts)} | ${nd} | ${fmt(nt)} | ${h[i].metodo}`}}
   else h.push(vendaFiado(p,ts,nd,nt));
   h.sort((a,b)=>(a.ts||0)-(b.ts||0));salvarHist(h);guardar("mm_pessoas",PESSOAS);
   return null;
 }
+function custoFiadoProp(p){ // quanto do valor fiado desta pessoa é custo (null se não dá para saber)
+  let t=0,c=0;
+  lerHist().forEach(x=>{if(ehFiado(x)&&daPessoa(x,p)&&!x.manual&&x.custo!==undefined){t+=x.total;c+=x.custo}});
+  return t>0?c/t:null;
+}
+function entradaRecebido(p,valor,forma,ts,pagTs){ // a linha "Recebido de ..." que vai para o Registro
+  const d=new Date(ts),prop=custoFiadoProp(p),pt=pagTs||ts;
+  const e={ts,dia:chaveDia(d),linha:`${p2(d.getDate())}/${p2(d.getMonth()+1)} - ${hhmm(ts)} | Recebido de ${p.nome} | ${fmt(valor)} | ${forma||"Dinheiro"}`,
+    desc:"Recebido de "+p.nome,total:valor,metodo:forma||"Dinheiro",recebidoFiado:true,pessoa:p.nome,pid:idP(p),ref:idP(p)+":"+pt,pagTs:pt};
+  if(prop!==null)e.custo=Math.round(valor*prop);
+  return e;
+}
 function criaPagamento(p,valor,forma,dataStr){
   if(!(valor>0))return "Informe o valor.";
   const hoje=chaveDia(new Date()),dia=dataStr||hoje,ehHoje=dia===hoje;
-  let ts=ehHoje?Date.now():dataHora(dia,"12:00");
+  let ts=ehHoje?Date.now():tsMinuto(dataHora(dia,"12:00"));
   if(ts>Date.now())return "A data está no futuro. Confira o dia.";
-  while(p.pagos.some(c=>c.ts===ts))ts+=1000;
+  while(p.pagos.some(c=>c.ts===ts)||lerHist().some(x=>x.ts===ts))ts+=1;
   const caixa=forma==="Dinheiro"&&ehHoje; // pagamento antigo não mexe no dinheiro de hoje
   p.pagos.push({ts,valor,forma,caixa});
-  if(caixa)movCaixa("fiado",valor,"Pagamento de "+p.nome,{ref:norm(p.nome)+":"+ts});
+  const h=lerHist();h.push(entradaRecebido(p,valor,forma,ts));h.sort((a,b)=>(a.ts||0)-(b.ts||0));salvarHist(h);
+  if(caixa)movCaixa("fiado",valor,"Pagamento de "+p.nome,{ref:idP(p)+":"+ts});
   guardar("mm_pessoas",PESSOAS);
   return null;
+}
+function migraRecebidos(){ // pagamentos antigos (de antes desta regra) ganham a linha "Recebido" no Registro
+  const h=lerHist();let mudou=false;
+  PESSOAS.forEach(p=>p.pagos.forEach(pg=>{
+    if(h.some(x=>x.recebidoFiado&&x.ref===idP(p)+":"+pg.ts))return;
+    let ts=pg.ts;while(h.some(x=>x.ts===ts))ts++;
+    h.push(entradaRecebido(p,pg.valor,pg.forma,ts,pg.ts));mudou=true;
+  }));
+  if(mudou){h.sort((a,b)=>(a.ts||0)-(b.ts||0));salvarHist(h)}
+}
+const daPessoa=(x,p)=>x.pid?x.pid===idP(p):(x.metodo==="Fiado - "+p.nome||x.pessoa===p.nome); // venda/recebimento desta pessoa
+function nomeNoRegistro(x,nome){ // troca o nome da pessoa nos textos de uma linha do Registro
+  if(x.recebidoFiado)return {...x,pessoa:nome,desc:"Recebido de "+nome,linha:x.linha.replace(/Recebido de .*? \| /,"Recebido de "+nome+" | ")};
+  return {...x,metodo:"Fiado - "+nome,linha:x.linha.split(" | ").slice(0,-1).concat("Fiado - "+nome).join(" | ")};
+}
+function renomeiaPessoa(p,novo){
+  novo=String(novo||"").trim();if(!novo)return "Informe o nome.";
+  const velho=p.nome;if(novo===velho)return null;
+  if(PESSOAS.some(q=>q!==p&&norm(q.nome)===norm(novo)))return "Já existe uma pessoa com esse nome.";
+  p.id=idP(p); // fixa o identificador antes de mudar o nome
+  salvarHist(lerHist().map(x=>(ehFiado(x)||x.recebidoFiado)&&daPessoa(x,{...p,nome:velho})?nomeNoRegistro(x,novo):x));
+  CAIXA=CAIXA.map(m=>m.tipo==="fiado"&&String(m.ref||"").startsWith(p.id+":")?{...m,motivo:"Pagamento de "+novo}:m);
+  guardar("mm_caixa",CAIXA);
+  p.nome=novo;guardar("mm_pessoas",PESSOAS);
+  return null;
+}
+function corrigeNomesFiado(){ // vendas lançadas por outro aparelho com o nome antigo passam a mostrar o atual
+  const ps={};PESSOAS.forEach(p=>{ps[idP(p)]=p.nome});
+  let mudou=false;
+  const h=lerHist().map(x=>{
+    if(!x.pid||!ps[x.pid])return x;
+    const atual=x.recebidoFiado?x.pessoa:String(x.metodo).replace(/^Fiado - /,"");
+    if((ehFiado(x)||x.recebidoFiado)&&atual!==ps[x.pid]){mudou=true;return nomeNoRegistro(x,ps[x.pid])}
+    return x;
+  });
+  if(mudou)salvarHist(h);
+}
+function apagaPessoa(p){ // apaga a pessoa, o que foi lançado à mão e os recebimentos dela
+  salvarHist(lerHist().filter(x=>!((x.manual||x.recebidoFiado)&&daPessoa(x,p))));
+  CAIXA=CAIXA.filter(m=>!(m.tipo==="fiado"&&String(m.ref||"").startsWith(idP(p)+":")));guardar("mm_caixa",CAIXA);
+  PESSOAS=PESSOAS.filter(q=>q!==p);guardar("mm_pessoas",PESSOAS);
+}
+function abreCaixa(alvo,motivo,extra){ // define o saldo: lança só a diferença para chegar ao valor contado
+  const dif=alvo-saldoCaixa();
+  movCaixa("inicial",dif,motivo,{alvo,...extra});
+  return dif;
 }
 function movCaixa(tipo,valor,motivo,extra){
   let ms=Date.now();while(CAIXA.some(m=>m.id==="m"+ms))ms++;
@@ -1225,7 +1446,7 @@ function registraDesperdicio(i,qtd,subNome,motivo){
     p[2]-=qtd;
   }
   let ms=Date.now();while(DESP.some(d=>d.id==="w"+ms))ms++;
-  const un=custoDe(p);
+  const un=sp.length?custoSub(p,sp.find(y=>y.nome===subNome)):custoDe(p);
   DESP.push({id:"w"+ms,ts:ms,dia:chaveDia(new Date(ms)),pid:"p-"+norm(p[0]),nome:p[0],sub:subNome||"",qtd,unit:un,valor:qtd*un,motivo:motivo||""});
   guardar("mm_prod",PRODUTOS);guardar("mm_desp",DESP);
   return null;
@@ -1250,11 +1471,12 @@ function listaContagem(){
   const den=[...NOTAS_BRL.map(c=>[c,"Nota"]),...MOEDAS_BRL.map(c=>[c,"Moeda"])];
   $("cxcont").innerHTML=den.map(([c,t])=>`<div class="est"><span class="nm">${t} de ${fmt(c)}<small>${fmt(c*(contagem[c]||0))}</small></span><span class="qtd"><button data-cd="${c}:-1" aria-label="Retirar 1">−</button><input type="number" min="0" inputmode="numeric" data-cn="${c}" value="${contagem[c]||0}"><button data-cd="${c}:1" aria-label="Adicionar 1">+</button></span></div>`).join("");
   const tot=somaContagem(contagem),esp=saldoCaixa(),dif=tot-esp;
+  if(!tot){$("cxres").innerHTML=`<div class="reg">Conte as notas e moedas para comparar com o saldo do registro (${fmt(esp)}).</div>`;return}
   $("cxres").innerHTML=`<div class="resumo"><div><span>Total contado</span><b>${fmt(tot)}</b></div><div><span>Saldo pelo registro</span><b>${fmt(esp)}</b></div><div class="fin2"><span>${dif===0?"Confere":dif>0?"Sobra":"Falta"}</span><b style="color:var(--${dif===0?"ok":"bad"})">${fmt(Math.abs(dif))}</b></div></div>`;
 }
 function listaCaixa(){
   const l=filtra("caixa",CAIXA,m=>`${ROT_CAIXA[m.tipo]} ${m.motivo||""} ${fmt(Math.abs(m.valor))}`,m=>m.valor,m=>m.ts),box=$("cxlista");
-  box.innerHTML=l.length?`<div class="card" style="padding:0 14px">${l.map(m=>`<div class="rg"><span>${ROT_CAIXA[m.tipo]}${m.motivo?": "+esc(m.motivo):""}<small>${dhf(m.ts)}${m.tipo==="venda"?` - recebido ${fmt(m.recebido||0)}, troco ${fmt(m.troco||0)}`:""}</small></span><b style="color:var(--${m.valor<0?"bad":"ok"})">${m.valor>0?"+":""}${fmt(m.valor)}</b>${["inicial","adicionar","retirar"].includes(m.tipo)?`<button class="rm" data-cr="${m.id}">Remover</button>`:""}</div>`).join("")}</div>`:`<div class="vazio">${CAIXA.length?"Nada encontrado.":"Nenhum lançamento no caixa ainda."}</div>`;
+  box.innerHTML=l.length?`<div class="card" style="padding:0 14px">${l.map(m=>`<div class="rg"><span>${ROT_CAIXA[m.tipo]}${m.tipo==="inicial"&&m.alvo!==undefined?`: saldo definido em ${fmt(m.alvo)}`:""}${m.motivo?": "+esc(m.motivo):""}<small>${dhf(m.ts)}${m.tipo==="inicial"&&m.alvo!==undefined?" - ajuste":""}${m.tipo==="venda"?` - recebido ${fmt(m.recebido||0)}, troco ${fmt(m.troco||0)}`:""}</small></span><b style="color:var(--${m.valor<0?"bad":"ok"})">${m.valor>0?"+":""}${fmt(m.valor)}</b>${["inicial","adicionar","retirar"].includes(m.tipo)?`<button class="rm" data-cr="${m.id}">Remover</button>`:""}</div>`).join("")}</div>`:`<div class="vazio">${CAIXA.length?"Nada encontrado.":"Nenhum lançamento no caixa ainda."}</div>`;
   box.querySelectorAll("[data-cr]").forEach(b=>b.onclick=()=>confirmar("Remover este lançamento do caixa?",()=>{CAIXA=CAIXA.filter(x=>x.id!==b.dataset.cr);guardar("mm_caixa",CAIXA);renderCaixa()}));
 }
 function renderCaixa(){
@@ -1264,23 +1486,33 @@ function renderCaixa(){
   v.innerHTML=`<div class="res ${saldo<0?"bad":"ok"}"><div class="l">Dinheiro no caixa</div><div class="v">${fmt(saldo)}</div></div>
     <h3>Movimentar o caixa</h3>
     <div class="form"><input id="cxv" inputmode="decimal" placeholder="Valor (ex: 50,00)" autocomplete="off"><input id="cxm" placeholder="Motivo (opcional)" autocomplete="off">
-      <button class="go" data-cx="inicial">Saldo inicial</button><button class="go" data-cx="adicionar">+ Adicionar</button>
-      <button class="go full" data-cx="retirar" style="background:var(--bad);color:var(--bg)">− Retirar</button></div>
-    <div class="reg" id="cxmsg">Vendas em dinheiro entram sozinhas, já descontando o troco.</div>
+      <button class="go" data-cx="adicionar">+ Adicionar</button><button class="go" data-cx="retirar" style="background:var(--bad);color:var(--bg)">− Retirar</button>
+      <button class="go full" data-cx="inicial" style="background:var(--green);color:var(--on-green)">Abrir o dia: o caixa tem este valor</button>
+</div>
+    <div class="reg" id="cxmsg">Vendas em dinheiro entram sozinhas, já descontando o troco. "Abrir o dia" acerta o saldo para o valor digitado (não soma).</div>
     <h3>Notas e moedas no caixa (R$)</h3>
     <div class="card" id="cxcont"></div><div id="cxres"></div>
-    <div class="chips" style="margin-top:8px"><button class="chip on" id="cxsalva">Salvar contagem</button><button class="chip" id="cxzera">Zerar</button></div>
+    <div class="chips" style="margin-top:8px"><button class="chip on" id="cxsalva">Salvar contagem</button><button class="chip" id="cxusar">Usar a contagem como saldo</button><button class="chip" id="cxzera">Zerar</button></div>
     ${hist.length?`<div class="reg">Contagens salvas: ${hist.map(c=>`${dhf(c.ts)} - ${fmt(c.total)} <button class="rm" data-ch="${c.id}">remover</button>`).join("; ")}</div>`:""}
     <h3>Registro do caixa</h3>${barraFiltro("caixa")}<div id="cxlista"></div>`;
   v.querySelectorAll("[data-cx]").forEach(b=>b.onclick=()=>{
-    const tipo=b.dataset.cx,val=reais($("cxv").value);
+    const tipo=b.dataset.cx,val=reais($("cxv").value),vazio=!/\d/.test($("cxv").value);
+    if(tipo==="inicial"){
+      if(vazio){$("cxmsg").textContent="Digite quanto dinheiro tem no caixa agora (pode ser 0).";return}
+      const dif=abreCaixa(val,$("cxm").value.trim());
+      renderCaixa();$("cxmsg").textContent=`Caixa aberto com ${fmt(val)}${dif?` (ajuste de ${dif>0?"+":""}${fmt(dif)} em relação ao que o registro tinha)`:""}.`;return;
+    }
     if(!(val>0)){$("cxmsg").textContent="Digite um valor maior que zero.";return}
     movCaixa(tipo,tipo==="retirar"?-val:val,$("cxm").value.trim());
-    renderCaixa();$("cxmsg").textContent={inicial:"Saldo inicial registrado.",adicionar:"Valor adicionado ao caixa.",retirar:"Valor retirado do caixa."}[tipo];
+    renderCaixa();$("cxmsg").textContent={adicionar:"Valor adicionado ao caixa.",retirar:"Valor retirado do caixa."}[tipo];
   });
   $("cxcont").onclick=e=>{const b=e.target.closest("[data-cd]");if(!b)return;const [c,d]=b.dataset.cd.split(":").map(Number);contagem[c]=Math.max(0,(contagem[c]||0)+d);listaContagem()};
   $("cxcont").onchange=e=>{const c=e.target.dataset.cn;if(c===undefined)return;contagem[c]=Math.max(0,parseInt(e.target.value)||0);listaContagem()};
   $("cxzera").onclick=()=>{contagem={};listaContagem()};
+  $("cxusar").onclick=()=>{
+    const tot=somaContagem(contagem);
+    confirmar(`Definir o dinheiro do caixa como ${fmt(tot)}, o total contado? O registro tem ${fmt(saldoCaixa())}.`,()=>{abreCaixa(tot,"pela contagem de notas e moedas");renderCaixa();$("cxmsg").textContent=`Saldo acertado para ${fmt(tot)}.`});
+  };
   $("cxsalva").onclick=()=>{
     let ms=Date.now();while(CONTAGENS.some(x=>x.id==="c"+ms))ms++;
     const q={};Object.entries(contagem).forEach(([k,n])=>{if(n>0)q[k]=n});
@@ -1317,45 +1549,68 @@ function escolha(tit,txt,bt){
 const CHAVES_SYNC=new Set(["mm_prod","mm_vendas","mm_pessoas","mm_gastos","mm_contas","mm_pagas","mm_maq","mm_mesas","mm_caixa","mm_contagens","mm_desp"]);
 const COLS=["produtos","vendas","gastos","pessoas","fiado","contas","pagas","maq","mesas","caixa","contagens","desperdicios"];
 const MARGEM=10000000;
-const sync={ligado:false,rodando:false,perguntando:false,adiou:false,base:null,desde:0,visto:0,falhou:false,timer:null};
-const gravaLocal=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const sync={ligado:false,rodando:false,perguntando:false,adiou:false,bh:null,bc:null,ult:null,desde:0,visto:0,falhou:false,timer:null,ultOk:0,sujo:false};
+/* Cópia do que o servidor já conhece (a "base"). Para economizar espaço no celular, guardamos:
+   bh = impressão digital (hash) de cada registro na base;
+   bc = cópia completa só dos registros mudados aqui e ainda não enviados;
+   ult = retrato completo só na memória, do momento da última sincronização. */
+function estavel(o){ // JSON com as chaves em ordem, para o hash não depender da ordem
+  if(o===null||typeof o!=="object")return JSON.stringify(o);
+  if(Array.isArray(o))return "["+o.map(x=>x===undefined?"null":estavel(x)).join(",")+"]";
+  return "{"+Object.keys(o).sort().filter(k=>o[k]!==undefined).map(k=>JSON.stringify(k)+":"+estavel(o[k])).join(",")+"}";
+}
+function cyrb53(t){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0,ch;i<t.length;i++){ch=t.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}
+  h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
+const hObj=o=>cyrb53(estavel(o)); // ignora a ordem dos campos (o servidor devolve em ordem alfabética)
+const gravaLocal=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){avisoEspaco(e)}};
 const clona=x=>JSON.parse(JSON.stringify(x));
 const vazio=()=>{const r={};COLS.forEach(c=>r[c]={});return r};
 const hashTxt=t=>{let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return (h>>>0).toString(36)};
-const idVenda=x=>"v"+(x.ts?x.ts:"l"+hashTxt(JSON.stringify(x)));
-function leitura(){
+const idVenda=x=>"v"+(x.k||x.ts||"l"+hashTxt(JSON.stringify(x)));
+function leitura(hist){
   const r=vazio();
-  PRODUTOS.forEach((p,i)=>{r.produtos["p-"+norm(p[0])]={nome:p[0],preco:p[1],estoque:p[2],ativo:p[3],subs:p[4]||[],pend:p[5]||0,ord:p[6]!==undefined?p[6]:i,custo:p[7]||0}});
-  lerHist().forEach(x=>{r.vendas[idVenda(x)]=x});
+  PRODUTOS.forEach((p,i)=>{const cs={};(p[4]||[]).forEach(x=>{if(x.custo>0)cs[x.nome]=x.custo});
+    r.produtos["p-"+norm(p[0])]={nome:p[0],preco:p[1],estoque:p[2],ativo:p[3],subs:(p[4]||[]).map(x=>({nome:x.nome,qtd:x.qtd})),pend:p[5]||0,ord:p[6]!==undefined?p[6]:i,custo:p[7]||0,custosSub:cs}});
+  (hist||lerHist()).forEach(x=>{r.vendas[idVenda(x)]=x});
   GASTOS.forEach(g=>{r.gastos["g"+g.ts]=g});
   PESSOAS.forEach(p=>{
-    const id=norm(p.nome);r.pessoas[id]={nome:p.nome,info:p.info};
-    p.compras.forEach(c=>{r.fiado[id+":c:"+c.ts]={p:id,t:"c",ts:c.ts,desc:c.desc,total:c.total}});
+    const id=idP(p);r.pessoas[id]={nome:p.nome,info:p.info};
+    p.compras.forEach(c=>{const f={p:id,t:"c",ts:c.ts,desc:c.desc,total:c.total};if(c.k)f.k=c.k;r.fiado[id+":c:"+(c.k||c.ts)]=f});
     p.pagos.forEach(c=>{r.fiado[id+":p:"+c.ts]={p:id,t:"p",ts:c.ts,valor:c.valor,forma:c.forma,caixa:c.caixa}});
   });
   CONTAS.forEach(c=>{r.contas[c.id]=c});
   PAGAS.forEach(x=>{r.pagas[x.pid]=x});
   r.maq.u=MAQ;
-  mesas.forEach(m=>{r.mesas[m.nome]=m});
+  mesas.forEach(m=>{r.mesas[idMesa(m)]=m});
   CAIXA.forEach(m=>{r.caixa[m.id]=m});CONTAGENS.forEach(c=>{r.contagens[c.id]=c});DESP.forEach(d=>{r.desperdicios[d.id]=d});
   return r;
 }
 function hidratar(s){
-  if(Object.keys(s.produtos).length)PRODUTOS=Object.values(s.produtos).sort((a,b)=>(a.ord-b.ord)||String(a.nome).localeCompare(b.nome)).map(d=>[d.nome,d.preco,d.estoque,d.ativo,d.subs||[],d.pend||0,d.ord,d.custo||0]);
+  if(Object.keys(s.produtos).length)PRODUTOS=Object.values(s.produtos).sort((a,b)=>(a.ord-b.ord)||String(a.nome).localeCompare(b.nome)).map(d=>[d.nome,d.preco,d.estoque,d.ativo,(d.subs||[]).map(x=>{const c=(d.custosSub||{})[x.nome]||x.custo;const y={nome:x.nome,qtd:x.qtd};if(c>0)y.custo=c;return y}),d.pend||0,d.ord,d.custo||0]);
   const h=Object.values(s.vendas).sort((a,b)=>(a.ts||0)-(b.ts||0));
   GASTOS=Object.values(s.gastos).sort((a,b)=>a.ts-b.ts);
   const ps={};
-  PESSOAS=Object.entries(s.pessoas).sort(([a],[b])=>a.localeCompare(b)).map(([id,d])=>{const o={nome:d.nome,compras:[],pagos:[],info:d.info};ps[id]=o;return o});
-  Object.values(s.fiado).forEach(f=>{const o=ps[f.p];if(!o)return;if(f.t==="c")o.compras.push({ts:f.ts,desc:f.desc,total:f.total});else o.pagos.push({ts:f.ts,valor:f.valor,forma:f.forma,caixa:f.caixa})});
+  function recriaPessoa(id,hist,ps){ // nome tirado do Registro (venda ou recebimento com o mesmo identificador)
+    const x=hist.find(v=>v.pid===id);
+    const nome=x?(x.recebidoFiado?x.pessoa:String(x.metodo).replace(/^Fiado - /,"")):"Cliente recuperado";
+    const o={id,nome,compras:[],pagos:[],info:{obs:"Conta recriada: foi apagada num aparelho enquanto outro lançava para ela."}};
+    ps[id]=o;PESSOAS.push(o);recriadas++;return o;
+  }
+  let recriadas=0;
+  PESSOAS=Object.entries(s.pessoas).sort(([a],[b])=>a.localeCompare(b)).map(([id,d])=>{const o={id,nome:d.nome,compras:[],pagos:[],info:d.info};ps[id]=o;return o});
+  Object.values(s.fiado).forEach(f=>{let o=ps[f.p];if(!o)o=recriaPessoa(f.p,h,ps);if(f.t==="c"){const c={ts:f.ts,desc:f.desc,total:f.total};if(f.k)c.k=f.k;o.compras.push(c)}else o.pagos.push({ts:f.ts,valor:f.valor,forma:f.forma,caixa:f.caixa})});
   PESSOAS.forEach(o=>{o.compras.sort((a,b)=>a.ts-b.ts);o.pagos.sort((a,b)=>a.ts-b.ts)});
+  if(recriadas){setTimeout(()=>{guardar("mm_pessoas",PESSOAS)},0)} // manda a pessoa de volta ao servidor
   CONTAS=Object.values(s.contas);
   PAGAS=Object.values(s.pagas).sort((a,b)=>a.ts-b.ts);
   if(s.maq.u)MAQ=s.maq.u;
-  mesas=Object.values(s.mesas);
+  mesas=Object.values(s.mesas).sort((a,b)=>(a.ts||0)-(b.ts||0));
   CAIXA=Object.values(s.caixa).sort((a,b)=>a.ts-b.ts);CONTAGENS=Object.values(s.contagens).sort((a,b)=>a.ts-b.ts);DESP=Object.values(s.desperdicios).sort((a,b)=>a.ts-b.ts);
   gravaLocal("mm_prod",PRODUTOS);gravaLocal("mm_vendas",h);gravaLocal("mm_gastos",GASTOS);gravaLocal("mm_pessoas",PESSOAS);
   gravaLocal("mm_contas",CONTAS);gravaLocal("mm_pagas",PAGAS);gravaLocal("mm_maq",MAQ);gravaLocal("mm_mesas",mesas);
   gravaLocal("mm_caixa",CAIXA);gravaLocal("mm_contagens",CONTAGENS);gravaLocal("mm_desp",DESP);
+  migraRecebidos();corrigeNomesFiado();
 }
 function aplica(store,regs){regs.forEach(x=>{if(x.dados===null)delete store[x.col][x.id];else store[x.col][x.id]=x.dados})}
 function diff(a,b){ // o que mudou para ir do estado a até o estado b
@@ -1366,27 +1621,90 @@ function diff(a,b){ // o que mudou para ir do estado a até o estado b
   });
   return mud;
 }
-const salvaMeta=()=>gravaLocal("mm_sync",{desde:sync.desde,base:sync.base});
+function hashes(store){const h={};COLS.forEach(c=>{h[c]={};for(const id in store[c])h[c][id]=hObj(store[c][id])});return h}
+const SEM_BASE={};
+function baseDe(c,id){ // a versão que o servidor tinha deste registro na última sincronização
+  if(sync.bc[c]&&id in sync.bc[c])return sync.bc[c][id];
+  if(!(id in sync.bh[c]))return null;
+  const u=sync.ult&&sync.ult[c]?sync.ult[c][id]:undefined;
+  return u!==undefined&&hObj(u)===sync.bh[c][id]?u:SEM_BASE;
+}
+function mudancas(cur,hcur){ // o que mudou neste aparelho desde a última sincronização (hcur recebe os hashes calculados)
+  const mud=[];
+  COLS.forEach(c=>{
+    const bh=sync.bh[c],hc=hcur?(hcur[c]={}):null;
+    for(const id in cur[c]){const h=hObj(cur[c][id]);if(hc)hc[id]=h;if(bh[id]===h)continue;const b=baseDe(c,id);mud.push({col:c,id,dados:cur[c][id],base:b===SEM_BASE?null:b})}
+    for(const id in bh)if(!(id in cur[c])){const b=baseDe(c,id);mud.push({col:c,id,dados:null,base:b===SEM_BASE?null:b})}
+  });
+  return mud;
+}
+function mudancasDesde(h,cur){ // registros de cur cujo hash difere de h (o que mudou durante a sincronização)
+  const mud=[];
+  COLS.forEach(c=>{
+    for(const id in cur[c])if(h[c][id]!==hObj(cur[c][id]))mud.push({col:c,id,dados:cur[c][id]});
+    for(const id in h[c])if(!(id in cur[c]))mud.push({col:c,id,dados:null});
+  });
+  return mud;
+}
+function persisteBase(){ // sem internet: guarda a cópia da base de quem mudou, para não perder se o app fechar
+  if(!sync.bh||!sync.ult)return;
+  const cur=leitura();
+  COLS.forEach(c=>{
+    const bh=sync.bh[c],bc=sync.bc[c]||(sync.bc[c]={}),u=sync.ult[c]||{};
+    for(const id in bh){
+      if(id in bc)continue;
+      if(id in cur[c]&&hObj(cur[c][id])===bh[id])continue;
+      if(id in u&&hObj(u[id])===bh[id])bc[id]=u[id];
+    }
+  });
+  sync.sujo=false;salvaMeta();
+}
+let persistTimer=null;
+function agendaPersist(){sync.sujo=true;clearTimeout(persistTimer);persistTimer=setTimeout(()=>{if(sync.sujo&&(!sync.ligado||sync.falhou))persisteBase()},1500)}
+const salvaMeta=()=>gravaLocal("mm_sync",{v:2,desde:sync.desde,bh:sync.bh,bc:sync.bc});
+function carregaMeta(){ // lê a cópia guardada; converte o formato antigo (cópia completa) para o novo
+  if(sync.bh)return true;
+  const m=carregar("mm_sync",null);if(!m)return false;
+  if(m.v===2&&m.bh){
+    sync.bh=m.bh;sync.bc=m.bc||{};COLS.forEach(c=>{if(!sync.bh[c])sync.bh[c]={};if(!sync.bc[c])sync.bc[c]={}});
+    sync.desde=m.desde||0;sync.ult=clona(leitura());return true;
+  }
+  if(m.base){
+    COLS.forEach(c=>{if(!m.base[c])m.base[c]={}});
+    sync.bh=hashes(m.base);sync.bc=vazio();sync.desde=m.desde||0;
+    const cur=leitura();
+    COLS.forEach(c=>{for(const id in m.base[c])if(!(id in cur[c])||hObj(cur[c][id])!==sync.bh[c][id])sync.bc[c][id]=m.base[c][id]});
+    sync.ult=clona(cur);salvaMeta();return true;
+  }
+  return false;
+}
 function agendar(ms){clearTimeout(sync.timer);sync.timer=setTimeout(sincronizar,ms||500)}
 async function sincronizar(){
-  if(!sync.ligado||sync.rodando||!sync.base)return;
+  if(!sync.ligado||sync.rodando||!sync.bh)return;
   sync.rodando=true;mostraSinc("sync");
   try{
-    const cur=leitura(),mud=diff(sync.base,cur);
+    const hcur={},cur=clona(leitura()),mud=mudancas(cur,hcur);
     const r=await api("/api/sync",{method:"POST",body:{desde:sync.desde,mudancas:mud}});
     if(!r.ok)throw new Error("sync "+r.status);
-    const store=clona(cur);aplica(store,r.d.registros);          // o que o servidor decidiu
-    const cur2=leitura(),durante=diff(cur,cur2);                   // o que o usuário fez enquanto esperava
-    const final=clona(store);aplica(final,durante.map(m=>({col:m.col,id:m.id,dados:m.dados})));
-    sync.base=store;sync.desde=Math.max(0,r.d.versao-MARGEM);sync.visto=r.d.versao;sync.falhou=false;
-    if(JSON.stringify(final)!==JSON.stringify(cur2)){hidratar(final);refrescaTela()}
+    const regs=r.d.registros;
+    // só os registros que o servidor devolveu diferentes do que este aparelho já tinha mudam a tela
+    const novos=regs.filter(x=>{const a=cur[x.col][x.id];return x.dados===null?a!==undefined:(a===undefined||estavel(a)!==estavel(x.dados))});
+    const cur2=leitura(),durante=mudancasDesde(hcur,cur2);          // o que o usuário fez enquanto esperava (comparado com o que foi enviado)
+    const store=cur;aplica(store,regs);                            // o que o servidor decidiu (cur já é uma cópia)
+    const h={};COLS.forEach(c=>{h[c]={...hcur[c]}});
+    regs.forEach(x=>{if(x.dados===null)delete h[x.col][x.id];else h[x.col][x.id]=hObj(x.dados)});
+    sync.bh=h;sync.bc=vazio();
+    durante.forEach(m=>{if(m.id in store[m.col])sync.bc[m.col][m.id]=store[m.col][m.id]});
+    const final=store;aplica(final,durante.map(m=>({col:m.col,id:m.id,dados:m.dados})));
+    sync.ult=final;sync.desde=Math.max(0,r.d.versao-MARGEM);sync.visto=r.d.versao;sync.falhou=false;sync.ultOk=Date.now();sync.sujo=false;
+    if(novos.length){hidratar(clona(final));refrescaTela()}
     salvaMeta();mostraSinc("ok");
     if(durante.length)agendar(300);
-  }catch(e){sync.falhou=true;mostraSinc("erro")}
+  }catch(e){sync.falhou=true;mostraSinc("erro");if(sync.sujo)persisteBase()}
   finally{sync.rodando=false}
 }
 async function pulsar(){ // pergunta "tem novidade?" sem pesar o servidor
-  if(!sync.ligado||document.hidden||sync.rodando||!sync.base)return;
+  if(!sync.ligado||document.hidden||sync.rodando||!sync.bh)return;
   try{
     const r=await api("/api/versao");
     if(!r.ok)throw new Error("versao");
@@ -1395,8 +1713,7 @@ async function pulsar(){ // pergunta "tem novidade?" sem pesar o servidor
 }
 async function iniciarSync(){
   if(sync.ligado||sync.perguntando||sync.adiou)return;
-  const m=carregar("mm_sync",null);
-  if(m&&m.base){COLS.forEach(c=>{if(!m.base[c])m.base[c]={}});sync.base=m.base;sync.desde=m.desde||0;sync.ligado=true;await sincronizar();return}
+  if(carregaMeta()){sync.ligado=true;await sincronizar();return}
   sync.perguntando=true;
   try{
     mostraSinc("sync");
@@ -1408,9 +1725,9 @@ async function iniciarSync(){
     const comecar=(base,store)=>{
       sync.perguntando=false;
       gravaLocal("mm_antes_sync",dadosBackup());               // cópia de segurança dos dados deste aparelho
-      sync.base=base;sync.desde=Math.max(0,r.d.versao-MARGEM);sync.visto=r.d.versao;sync.ligado=true;
+      sync.bh=hashes(base);sync.bc=vazio();sync.desde=Math.max(0,r.d.versao-MARGEM);sync.visto=r.d.versao;sync.ligado=true;
       if(store){hidratar(store);refrescaTela()}
-      salvaMeta();sincronizar();
+      sync.ult=clona(leitura());salvaMeta();sincronizar();
     };
     const depois=()=>{sync.perguntando=false;sync.adiou=true;mostraSinc("off")};
     if(n===0)escolha("Enviar os dados para o servidor?",`O servidor ainda está vazio. Enviar os dados deste aparelho (${res})? Os outros aparelhos vão receber esses dados.`,
@@ -1422,13 +1739,13 @@ async function iniciarSync(){
   }catch(e){sync.perguntando=false;mostraSinc("erro")}
 }
 const _guardar=guardar,_salvarHist=salvarHist;
-guardar=(k,v)=>{_guardar(k,v);if(CHAVES_SYNC.has(k))agendar(500)};
-salvarHist=h=>{_salvarHist(h);agendar(500)};
+guardar=(k,v)=>{_guardar(k,v);if(CHAVES_SYNC.has(k)){agendar(500);agendaPersist()}};
+salvarHist=h=>{_salvarHist(h);agendar(500);agendaPersist()};
 /* ==SYNC-FIM== */
 
-$("sinc").onclick=()=>{sync.adiou=false;if(sync.ligado&&sync.base)sincronizar();else iniciarSync()};
+$("sinc").onclick=()=>{sync.adiou=false;if(sync.ligado&&sync.bh)sincronizar();else if(!$("login").hidden||!entrouAntes())iniciarSync();else iniciarSessao()};
 setInterval(pulsar,15000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)pulsar()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)pulsar();else if(sync.sujo)persisteBase()});
 
 /* Versões e novidades */
 const APP_VERSAO="__APP_VERSAO__"; // o servidor troca este texto pela versão atual ao entregar a página
@@ -1448,8 +1765,12 @@ async function verificarAtualizacao(){
   try{const r=await fetch("/api/app",{cache:"no-store"});if(r.ok){const d=await r.json();gravaLocal("mm_changelog",d);mostraAtualizacao(d.versao)}}catch(e){}
 }
 async function atualizarApp(){
+  // sem internet a versão nova não chega e o app não abriria: não deixa atualizar
+  let online=navigator.onLine;
+  if(online){try{const r=await fetch("/",{method:"HEAD",cache:"no-store"});online=r.ok}catch(e){online=false}}
+  if(!online){aviso("Sem internet: atualize quando a conexão voltar.");return}
   $("avisotxt").textContent="Atualizando...";
-  try{if(sync.ligado&&sync.base)await sincronizar()}catch(e){}   // envia o que ainda não foi enviado
+  try{if(sync.ligado&&sync.bh)await sincronizar()}catch(e){}   // envia o que ainda não foi enviado
   try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}catch(e){}
   try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}
   location.reload();
@@ -1484,6 +1805,100 @@ async function renderNovidades(){
 verificarAtualizacao();setInterval(verificarAtualizacao,60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)verificarAtualizacao()});
 
+/* Tutorial: guia escrito de todas as telas */
+const TUTORIAL=[
+ ["Primeiros passos",[
+  "<b>Entrar:</b> digite a senha e, se quiser, um nome para o aparelho (ex: <i>Celular da Maria</i>). Marque <b>Manter login neste aparelho</b> nos celulares do restaurante: assim o app abre direto por até 60 dias, mesmo sem internet. Em celular emprestado, não marque.",
+  "<b>Menu:</b> o botão <b>☰ Menu</b>, no topo, leva para todas as telas. No menu também aparecem o que entrou hoje, o lucro, os gastos, o dinheiro no caixa, o desperdício e as contas em aberto. Tocar num desses quadros leva direto para a tela dele.",
+  "<b>Sincronização:</b> no canto do topo aparece <i>● Sincronizado</i> (tudo enviado), <i>● Sincronizando...</i> ou <i>● Sem conexão</i>. Sem conexão o app continua funcionando: as vendas ficam no celular e são enviadas sozinhas quando a internet volta. Tocar no aviso força o envio.",
+  "<b>Instalar como aplicativo:</b> no Android, abra o Menu e toque em <b>Instalar o aplicativo neste celular</b> (ou no menu ⋮ do Chrome, <i>Instalar app</i>). No iPhone, abra no Safari, toque em Compartilhar e em <i>Adicionar à Tela de Início</i>."]],
+ ["Vender (Catálogo)",[
+  "Toque no produto para somar 1. O número no canto mostra quantos estão no pedido, e o botão <b>−</b> tira 1. A barra de baixo mostra o total.",
+  "<b>Pesquisar produto:</b> digite parte do nome para filtrar. O <b>×</b> limpa a pesquisa.",
+  "<b>Adicional:</b> para cobrar um valor que não é produto (entrega, embalagem), digite o valor e, se quiser, uma descrição, e toque em <b>Somar adicional</b>. Para tirar, toque na etiqueta dele.",
+  "<b>Retirar tudo</b> limpa o pedido inteiro (pede confirmação).",
+  "Quando terminar, toque em <b>Cobrar</b>, escolha a forma de pagamento e toque em <b>Finalizar venda</b>. Depois, <b>Nova venda</b>.",
+  "Se o app avisar que o produto <i>está sem estoque</i>, a venda continua permitida, mas confira a quantidade no Estoque."]],
+ ["Formas de pagamento",[
+  "<b>Dinheiro:</b> digite quanto o cliente deu (ou use os atalhos <b>Valor exato</b>, R$ 10, 20...). O app mostra o troco em verde, ou quanto falta em vermelho. A venda entra sozinha no Caixa, já descontando o troco.",
+  "<b>Pix:</b> só escolher e finalizar.",
+  "<b>Cartão Débito / Crédito:</b> usa a maquininha marcada como <i>em uso</i> na tela Maquininhas. A taxa é descontada e o Registro mostra o valor líquido.",
+  "<b>Fiado:</b> escolha a pessoa (dá para pesquisar pelo nome). A compra vai para a conta dela. Fiado <b>não</b> entra no total nem no lucro do dia: só entra quando a pessoa pagar.",
+  "<b>Consumo pessoal:</b> para o que a casa ou a família consome. Desconta do estoque, não é cobrado e conta como custo, fora do total vendido."]],
+ ["Mesas (cliente que paga depois)",[
+  "Monte o pedido e toque em <b>Guardar pedido</b>. Ele vai para a coluna da esquerda como <i>Mesa 1</i>, <i>Mesa 2</i>..., com o total e o aparelho que guardou. A tela fica livre para o próximo cliente.",
+  "Quando o cliente for pagar, toque na mesa: o pedido volta para a tela e é só <b>Cobrar</b>.",
+  "Se a mesa já tiver sido aberta no outro aparelho, aparece o aviso <i>Essa mesa já foi aberta em outro aparelho</i>, para não cobrar duas vezes.",
+  "Se você tocar numa mesa com outro pedido em andamento, esse pedido é guardado numa mesa nova antes, para não se perder."]],
+ ["Estoque",[
+  "<b>Cadastrar ou repor:</b> preencha nome, preço, custo (opcional) e quantia e toque em <b>Adicionar ao catálogo</b>. Se o produto já existe, a quantia é somada e o preço atualizado.",
+  "Em cada produto dá para mudar o <b>preço</b>, o <b>custo</b> e a <b>quantidade</b> direto nos campos, ou usar os botões − e +. Quantidade de 5 ou menos fica em vermelho.",
+  "<b>Custo:</b> quanto vocês pagam por 1 unidade. Com ele o app calcula o lucro por unidade e o lucro do dia.",
+  "<b>Remover</b> tira o produto do catálogo (toque duas vezes para confirmar). As vendas antigas continuam no Registro."]],
+ ["Subdivisões (ex: Lata: Coca, Pepsi)",[
+  "Toque em <b>Subdividir</b> no produto, escreva o nome (ex: Coca), a quantidade e, se quiser, o custo, e toque em <b>Adicionar subdivisão</b>.",
+  "Se o produto já tinha estoque, deixe marcada a caixinha <i>Já está no estoque</i>: a quantidade sai do que já existe, sem somar de novo. Desmarque quando for mercadoria nova que chegou.",
+  "Na venda vocês tocam só em <b>Lata</b>. No Estoque aparece um aviso vermelho <i>Lata: 2 vendidas para distribuir</i>: toque no que foi vendido (cada toque desconta 1). Se não lembrar, use <b>Ignorar pendência</b>.",
+  "Cada subdivisão pode ter seu custo. Na venda, como ainda não se sabe qual foi, o app usa a média; no desperdício, o custo exato.",
+  "Quando há vendas para distribuir, o botão ☰ Menu ganha uma bolinha vermelha."]],
+ ["Desperdício",[
+  "No produto, toque em <b>Desperdício</b>, informe a quantidade perdida, a subdivisão (se tiver) e o motivo, e toque em <b>Registrar desperdício</b>.",
+  "O app desconta do estoque e soma a perda pelo custo. O resumo mostra a perda de hoje, do mês e o total. <b>Remover</b> um desperdício devolve os itens ao estoque."]],
+ ["Registro (vendas e lucro)",[
+  "Mostra as vendas dos últimos dias com vendas, das mais recentes para as mais antigas. <b>Mostrar mais dias</b> abre os dias anteriores.",
+  "Cada dia tem dois resumos: <b>Total vendido / Líquido recebido</b> (o que entrou, já sem as taxas) e <b>Lucro do dia</b> (vendas menos custo, consumo pessoal e desperdício).",
+  "Fiado aparece marcado como <i>ainda não recebido, fora do total</i>. Quando a pessoa paga, surge a linha <i>Recebido de (nome)</i>, que entra no total e no lucro daquele dia.",
+  "<b>Pesquisar</b> e a caixa de ordem (mais recente, menor/maior preço, A-Z) ajudam a achar uma venda. Pesquisando, por exemplo, <i>Pix</i>, os totais mostram só o que foi em Pix.",
+  "<b>Remover</b> apaga uma venda: o estoque volta e, se era fiado, sai da conta da pessoa. <b>Apagar tudo</b> apaga todas as vendas em todos os aparelhos: use só se tiver certeza."]],
+ ["Gastos e contas",[
+  "Escreva no formato <i>129 - Mercado</i> e toque em <b>Anotar gasto</b>. O app pergunta se é <b>Gasto da empresa</b> ou <b>Gasto pessoal</b> e guarda a data e a hora.",
+  "Cada gasto pode ser editado (<b>Editar</b>) ou apagado (<b>Remover</b>).",
+  "<b>Contas:</b> toque no botão Contas. Cadastre a conta com nome e frequência: <b>Mensal</b> (dia do mês), <b>Semanal</b> (dia da semana) ou <b>Diária</b>. Ela aparece sozinha a cada período.",
+  "Em cada conta: <b>Pago? Sim</b> pede o valor, registra a conta como paga e já lança o gasto. <b>Não</b> deixa a conta vermelha até ser paga. Conta que passa do dia sem pagar também fica vermelha e continua aparecendo.",
+  "<b>Excluir conta</b> faz ela parar de aparecer; o que já foi pago continua no histórico."]],
+ ["Fiados",[
+  "<b>Cadastrar pessoa:</b> escreva o nome e toque em <b>Cadastrar pessoa</b>. A lista mostra quanto cada um deve e pode ser ordenada por maior dívida, nome etc.",
+  "Toque na pessoa para abrir a conta dela.",
+  "<b>Adicionar fiado (caderno ou novo):</b> serve para passar o caderno para o app. Escreva o que foi comprado, o valor e a <b>data do caderno</b>. Vai para a conta e para o Registro naquela data, sem mexer no estoque.",
+  "<b>Editar</b> em cada compra corrige a data, o texto e o valor. Compras feitas pelo caixa (com produtos) só mudam de data.",
+  "<b>Registrar pagamento:</b> valor, forma (Dinheiro, Pix...) e data. Pagamento em dinheiro de hoje entra no caixa.",
+  "<b>Nome e dados da pessoa:</b> trocar o nome (o histórico continua), telefone, documento, e-mail, endereço e observações. <b>Apagar esta conta</b> remove a pessoa e o histórico dela."]],
+ ["Caixa",[
+  "<b>Abrir o dia:</b> conte o dinheiro, digite o valor e toque em <b>Abrir o dia: o caixa tem este valor</b>. O app <b>acerta</b> o saldo para esse valor (não soma).",
+  "Vendas em dinheiro e pagamentos de fiado em dinheiro entram sozinhos. Para tirar ou pôr dinheiro por outro motivo (sangria, troco trazido de casa), use <b>− Retirar</b> ou <b>+ Adicionar</b>, com o motivo.",
+  "<b>Notas e moedas:</b> informe quantas notas e moedas de cada valor tem. O app soma e compara com o saldo: <i>Confere</i>, <i>Sobra</i> ou <i>Falta</i>. <b>Salvar contagem</b> guarda com data e hora, e <b>Usar a contagem como saldo</b> acerta o caixa para o total contado.",
+  "O Registro do caixa, embaixo, mostra cada entrada e saída."]],
+ ["Maquininhas",[
+  "Coloque o nome de cada maquininha, a conta que recebe o dinheiro e as taxas de débito, crédito e a taxa adicional (somada às duas).",
+  "<b>Usar esta maquininha</b> escolhe qual está em uso agora. As vendas no cartão usam a taxa dela, e a taxa fica gravada na venda mesmo se mudar depois."]],
+ ["Backup",[
+  "<b>Salvar backup em arquivo TXT</b> baixa um arquivo com tudo (vendas, gastos, contas, fiados, estoque, caixa). Abre no Bloco de Notas. Façam no fim do dia e mandem o arquivo para vocês mesmos (WhatsApp, e-mail ou Drive).",
+  "<b>Restaurar um backup:</b> escolha o arquivo. <b>Recuperar o que falta</b> (recomendado) traz de volta o que está no backup e sumiu do app, sem apagar nada. <b>Substituir tudo</b> faz o app voltar a ser exatamente o backup em todos os aparelhos, apagando o que foi lançado depois.",
+  "Não edite a parte final do arquivo (<i>DADOS PARA RESTAURAR NO APP</i>): é ela que permite restaurar."]],
+ ["Dispositivos e senha",[
+  "Mostra cada aparelho conectado, quando entrou e se está com login mantido.",
+  "<b>Desconectar este aparelho</b> tira o acesso de um celular (por exemplo, se for perdido). <b>Desconectar todos os outros</b> deixa só o seu.",
+  "<b>Trocar senha:</b> senha atual, a nova duas vezes. Os outros aparelhos são desconectados e precisam entrar com a senha nova.",
+  "<b>Sair deste aparelho</b> volta para a tela de senha."]],
+ ["Atualizações e novidades",[
+  "Quando sai uma versão nova, aparece uma faixa amarela com <b>Atualizar agora</b> (e uma bolinha amarela no Menu). Atualize com internet: sem ela, o app avisa e não atualiza.",
+  "A tela <b>Novidades</b> mostra o que mudou em cada versão."]],
+ ["Rotina sugerida",[
+  "<b>Ao abrir:</b> conferir que aparece <i>● Sincronizado</i> e fazer <b>Abrir o dia</b> no Caixa com o dinheiro contado.",
+  "<b>Durante o dia:</b> vender pelo Catálogo, guardar pedidos em mesas, anotar gastos na hora e distribuir as vendas de produtos com subdivisão.",
+  "<b>Ao fechar:</b> contar notas e moedas no Caixa, conferir o Registro do dia e salvar o backup em TXT."]]
+];
+function renderTutorial(){
+  const v=$("v-tutorial"),q=norm($("tq")?$("tq").value:"");
+  const sec=TUTORIAL.map(([t,itens],k)=>{
+    const vis=q?itens.filter(i=>norm(i.replace(/<[^>]+>/g,"")).includes(q)||norm(t).includes(q)):itens;
+    if(!vis.length)return"";
+    return `<details class="tut"${q||k===0?" open":""}><summary>${t}</summary><ul>${vis.map(i=>`<li>${i}</li>`).join("")}</ul></details>`;
+  }).join("");
+  if(!$("tq")){v.innerHTML=`<input class="busca" id="tq" type="text" placeholder="Pesquisar no tutorial (ex: troco, mesa, backup)" autocomplete="off" style="margin-top:12px"><div id="tlista"></div>`;$("tq").oninput=renderTutorial}
+  $("tlista").innerHTML=sec||'<div class="vazio">Nada encontrado no tutorial.</div>';
+}
+
 /* Instalar como aplicativo (PWA) */
 let promptInstalar=null;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();promptInstalar=e;$("instalar").hidden=false});
@@ -1495,6 +1910,11 @@ $("instalar").onclick=async()=>{if(!promptInstalar)return;promptInstalar.prompt(
 }
 if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("/sw.js").catch(()=>{});
 
+migraRecebidos();corrigeNomesFiado();
+{const pd=carregar("mm_pedido",null); // pedido que estava sendo montado quando o app fechou
+ if(pd){Object.keys(pd.cart||{}).forEach(i=>{if(PRODUTOS[i]&&PRODUTOS[i][3])cart[i]=pd.cart[i]});extras=Array.isArray(pd.extras)?pd.extras:[]}}
+carregaMeta();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 iniciarSessao();
 renderGrid();renderBar();renderHoje();
 </script>
