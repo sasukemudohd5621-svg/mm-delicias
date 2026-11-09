@@ -220,6 +220,17 @@ header .b5{width:22px;height:19px;right:112px;top:40px;color:#e8438f;animation-d
 .sinc.ok{color:var(--ok)}.sinc.erro{color:var(--bad)}
 #modalSync{z-index:40}
 #modalSync .mbox h2{color:var(--text);font-size:22px}
+.avisoapp{margin:0 -14px;padding:10px 14px;background:var(--gold);color:var(--on-gold);display:flex;align-items:center;gap:10px;justify-content:space-between;font-weight:600;font-size:14px}
+.avisoapp .go{background:var(--green);color:var(--on-green);padding:8px 12px;font-size:14px;white-space:nowrap}
+.menuBtn.novaver::after{content:"";position:absolute;top:-3px;left:-3px;width:13px;height:13px;border-radius:50%;background:var(--gold);border:2px solid var(--bg)}
+#stxt{white-space:pre-line;text-align:left;max-height:50vh;overflow:auto}
+.conta .cs ul{margin:6px 0 0;padding-left:18px}.conta .cs li{color:var(--text);margin:2px 0}
+.tag.nova{border-color:var(--gold);color:var(--text)}
+.stats{grid-template-columns:repeat(2,1fr)}
+details{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:0 14px;margin-top:10px}
+details[open]{padding-bottom:12px}
+details>summary{font-weight:600;padding:12px 0;cursor:pointer}
+.pessoa small{display:block;color:var(--muted);font-weight:400;font-size:13px}
 </style>
 </head>
 <body>
@@ -228,6 +239,7 @@ header .b5{width:22px;height:19px;right:112px;top:40px;color:#e8438f;animation-d
 <symbol id="bf" viewBox="0 0 64 56"><path fill="currentColor" d="M32 28C28 10 10 2 4 10c-5 8 3 20 16 22-8 2-12 8-8 14 5 7 17 4 20-12zM32 28c4-18 22-26 28-18 5 8-3 20-16 22 8 2 12 8 8 14-5 7-17 4-20-12z"/><circle cx="17" cy="16" r="3.5" fill="#fff" opacity=".55"/><circle cx="47" cy="16" r="3.5" fill="#fff" opacity=".55"/><rect x="30.5" y="16" width="3" height="28" rx="1.5" fill="#2a2140"/><path d="M31 17C29 11 26 8 23 7M33 17C35 11 38 8 41 7" stroke="#2a2140" fill="none" stroke-width="1.4" stroke-linecap="round"/></symbol>
 </defs></svg>
 <div class="wrap">
+  <div class="avisoapp" id="avisoapp" hidden><span id="avisotxt"></span><button class="go" id="atualizarapp">Atualizar agora</button></div>
   <header><svg class="sun"><use href="#sol"/></svg><svg class="bf b4" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b5" viewBox="0 0 64 56"><use href="#bf"/></svg>
     <h1>M&amp;M Delícias</h1>
     <div class="hoje" id="hoje"></div>
@@ -241,6 +253,8 @@ header .b5{width:22px;height:19px;right:112px;top:40px;color:#e8438f;animation-d
   <section class="view" id="v-maq"></section>
   <section class="view" id="v-backup"></section>
   <section class="view" id="v-disp"></section>
+  <section class="view" id="v-novidades"></section>
+  <section class="view" id="v-caixa"></section>
 </div>
 
 <div class="bar" id="bar"><div class="in">
@@ -263,9 +277,10 @@ header .b5{width:22px;height:19px;right:112px;top:40px;color:#e8438f;animation-d
 
 <div class="panel" id="menu"><div class="wrap">
   <div class="top"><span></span><button class="back" id="fecharMenu">Fechar</button></div>
-  <div class="hero"><svg class="sun"><use href="#sol"/></svg><svg class="bf b1" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b2" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b3" viewBox="0 0 64 56"><use href="#bf"/></svg><div class="hi">Bem-vindo ao</div><h2>M&amp;M Delícias</h2><div class="hsub" id="hsub"></div></div>
+  <div class="hero"><svg class="sun"><use href="#sol"/></svg><svg class="bf b1" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b2" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b3" viewBox="0 0 64 56"><use href="#bf"/></svg><div class="hi">Bem-vindo ao</div><h2>M&amp;M Delícias</h2><div class="hsub" id="hsub"></div><div class="hsub" id="hver" style="margin-top:2px;opacity:.75"></div></div>
   <div class="stats" id="menustats"></div>
   <button class="chip" id="instalar" hidden style="margin-top:10px;width:100%">Instalar o aplicativo neste celular</button>
+  <button class="go" id="menuatualiza" hidden style="margin-top:10px;width:100%"></button>
   <div class="reg" id="dicaios" hidden>No iPhone: toque em Compartilhar (o quadrado com uma seta) e depois em "Adicionar à Tela de Início".</div>
   <div class="menugrid" id="menugrid"></div>
 </div></div>
@@ -279,12 +294,12 @@ const BASE=[["Fritos",500],["Assados",700],["Doce",200],["H20",700],["Lata",700]
 let PRODUTOS=carregar("mm_prod",null)||BASE.map(([n,p])=>[n,p,0,1]); // [nome, preço, estoque, ativo]
 let PESSOAS=carregar("mm_pessoas",[]); // [{nome, compras:[], pagos:[]}]
 let MAQ=carregar("mm_maq",null)||{ativa:0,lista:[{nome:"Maquininha 1",conta:"",deb:0,cred:0},{nome:"Maquininha 2",conta:"",deb:0,cred:0}]};
-const METODOS=["Dinheiro","Pix","Cartão Débito","Cartão Crédito","Fiado"];
+const METODOS=["Dinheiro","Pix","Cartão Débito","Cartão Crédito","Fiado","Consumo pessoal"];
 const $=id=>document.getElementById(id);
 let cart={},metodo=null,recebido="",fim=null,pessoa=null,aberta=null,confirma=null,extras=[];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
-const fmt=c=>"R$ "+Math.floor(c/100)+","+String(c%100).padStart(2,"0");
+const fmt=c=>{const n=c<0?"-":"";c=Math.abs(c);return n+"R$ "+Math.floor(c/100)+","+String(c%100).padStart(2,"0")};
 function reais(txt){let t=String(txt).replace(/[^\d,.]/g,"");if(t.includes(","))t=t.replace(/\./g,"").replace(",",".");const v=parseFloat(t);return isNaN(v)?0:Math.round(v*100)}
 const total=()=>Object.entries(cart).reduce((s,[i,q])=>s+PRODUTOS[i][1]*q,0)+extras.reduce((s,x)=>s+x.valor,0);
 const itens=()=>Object.values(cart).reduce((s,q)=>s+q,0)+extras.length;
@@ -298,12 +313,9 @@ function salvarHist(h){try{localStorage.setItem("mm_vendas",JSON.stringify(h))}c
 function chaveDia(d){return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())}
 
 function renderHoje(){
-  const hoje=chaveDia(new Date());
-  const v=lerHist().filter(x=>x.dia===hoje);
-  const s=v.reduce((a,x)=>a+x.total,0);
-  $("hoje").textContent=v.length?`Hoje: ${v.length} venda${v.length>1?"s":""}, ${fmt(s)}`:"Nenhuma venda hoje neste aparelho";
+  const r=lucroDia(chaveDia(new Date()));
+  $("hoje").textContent=r.n?`Hoje: ${r.n} venda${r.n>1?"s":""}, ${fmt(r.bt)}`:"Nenhuma venda hoje";
 }
-
 function renderGrid(){
   const q0=norm(busca);
   const h=PRODUTOS.map(([n,p,e,a],i)=>{
@@ -336,6 +348,7 @@ function renderPanel(){
   if(fim){
     $("pc").innerHTML=`<div class="done"><div class="l">Venda registrada</div><div class="v">${fmt(fim.total)}</div>
       ${fim.troco>0?`<p>Troco entregue: <b>${fmt(fim.troco)}</b></p>`:""}
+      ${fim.consumo?`<p>Consumo pessoal: custo de <b>${fmt(fim.custo)}</b></p>`:fim.custo>0?`<p>Lucro desta venda: <b style="color:${fim.lucro<0?"var(--bad)":"var(--ok)"}">${fmt(fim.lucro)}</b> (custo ${fmt(fim.custo)})</p>`:""}
       <div class="rec">${fim.linha}</div>
       <button class="go fin" id="nova">Nova venda</button></div>`;
     $("nova").onclick=()=>{fechar()};
@@ -363,6 +376,7 @@ function renderPanel(){
 function renderDinheiro(){
   const box=$("dinheiro");
   if(metodo==="Fiado"){escolherPessoa(box);return}
+  if(metodo==="Consumo pessoal"){box.innerHTML=`<div class="reg">Sem cobrança: o estoque diminui e o custo conta como consumo pessoal, fora do total vendido.</div>`;atualizar();return}
   if(metodo!=="Dinheiro"){box.innerHTML="";atualizar();return}
   box.innerHTML=`<h3>Valor recebido</h3>
     <div class="chips"><button class="chip" data-v="exato">Valor exato</button>${[10,20,50,100].map(v=>`<button class="chip" data-v="${v}">R$ ${v}</button>`).join("")}</div>
@@ -386,17 +400,23 @@ function atualizar(){
   $("fin").disabled=!pode;
 }
 function finalizar(){
-  const d=new Date(),t=total();
+  const d=new Date(),t=total(),consumo=metodo==="Consumo pessoal";
   const met=metodo==="Fiado"?"Fiado - "+PESSOAS[pessoa].nome:metodo;
   const desc=Object.entries(cart).map(([i,q])=>`${q} ${PRODUTOS[i][0]}`).concat(extras.map(x=>`${x.desc} ${fmt(x.valor)}`)).join(", ");
   const linha=`${p2(d.getDate())}/${p2(d.getMonth()+1)} - ${p2(d.getHours())}:${p2(d.getMinutes())} | ${desc} | ${fmt(t)} | ${met}`;
   const troco=metodo==="Dinheiro"?reais(recebido)-t:0;
-  const h=lerHist();const reg={ts:d.getTime(),dia:chaveDia(d),linha,desc,total:t,metodo:met,it:{...cart}};
+  let custo=0,semCusto=false;
+  Object.entries(cart).forEach(([i,q])=>{const c=custoDe(PRODUTOS[i]);custo+=c*q;if(!c)semCusto=true});
+  const h=lerHist();const reg={ts:d.getTime(),dia:chaveDia(d),linha,desc,total:t,metodo:met,it:{...cart},custo};
+  if(semCusto)reg.semCusto=true;
+  if(consumo)reg.consumo=true;
   if(metodo==="Cartão Débito"||metodo==="Cartão Crédito"){const m=MAQ.lista[MAQ.ativa],ex=m.extra||0,taxa=Math.round(((metodo==="Cartão Débito"?m.deb:m.cred)+ex)*100)/100;reg.extra=ex;reg.maq=m.nome;reg.conta=m.conta;reg.taxa=taxa;reg.liquido=t-Math.round(t*taxa/100)}
   h.push(reg);salvarHist(h);
   Object.keys(cart).forEach(i=>{const p=PRODUTOS[i];if(subs(p).length)p[5]=pend(p)+cart[i];else p[2]=Math.max(0,p[2]-cart[i])});guardar("mm_prod",PRODUTOS);
   if(metodo==="Fiado"){PESSOAS[pessoa].compras.push({ts:d.getTime(),desc,total:t});guardar("mm_pessoas",PESSOAS)}
-  fim={linha,total:t,troco};
+  if(metodo==="Dinheiro")movCaixa("venda",t,desc,{recebido:reais(recebido),troco,ref:String(reg.ts)});
+  const taxaV=reg.maq?t-reg.liquido:0;
+  fim={linha,total:t,troco,custo,consumo,lucro:consumo?-custo:t-taxaV-custo};
   cart={};extras=[];renderGrid();renderBar();renderHoje();renderPanel();
 }
 
@@ -423,7 +443,7 @@ function ir(v){editG=null;gTela="lista";pagKey=null;
   document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));
   $("bar").style.display=v==="catalogo"?"":"none";
   window.scrollTo(0,0);
-  if(v==="estoque")renderEstoque();else if(v==="registro")renderRegistro();else if(v==="fiados")renderFiados();else if(v==="maq")renderMaq();else if(v==="gastos")renderGastos();else if(v==="backup")renderBackup();else if(v==="disp")renderDisp();
+  if(v==="estoque")renderEstoque();else if(v==="registro")renderRegistro();else if(v==="fiados")renderFiados();else if(v==="maq")renderMaq();else if(v==="gastos")renderGastos();else if(v==="backup")renderBackup();else if(v==="disp")renderDisp();else if(v==="novidades")renderNovidades();else if(v==="caixa")renderCaixa();
 }
 
 
@@ -444,14 +464,15 @@ function addQtd(p,q){
 function listaEstoque(){
   const l=PRODUTOS.map((p,i)=>{
     if(!p[3])return"";
-    const sp=subs(p),aberto=subAberto===i;
+    const sp=subs(p),aberto=subAberto===i,cu=custoDe(p);
     const qtd=sp.length
       ?`<span class="tot">Total <b${p[2]<=5?' style="color:var(--bad)"':""}>${p[2]}</b></span>`
       :`<span class="qtd"><button data-e="${i}" data-d="-1" aria-label="Retirar 1">−</button><input type="number" min="0" inputmode="numeric" data-q="${i}" value="${p[2]}"${p[2]<=5?' style="color:var(--bad)"':""}><button data-e="${i}" data-d="1" aria-label="Adicionar 1">+</button></span>`;
     const painel=aberto?`<div class="subpanel">${sp.map((x,k)=>`<div class="subrow"><span>${esc(x.nome)}</span><span class="qtd"><button data-sb="${i}:${k}:-1" aria-label="Retirar 1">−</button><input type="number" min="0" inputmode="numeric" data-sq="${i}:${k}" value="${x.qtd}"><button data-sb="${i}:${k}:1" aria-label="Adicionar 1">+</button></span><button class="rm" data-sr="${i}:${k}">Remover</button></div>`).join("")||`<div class="reg" style="margin:0 0 6px">Sem subdivisões. Crie abaixo, por exemplo: Coca, Pepsi, Guaraná.</div>`}
       <div class="form" style="grid-template-columns:2fr 1fr;margin-top:8px"><input id="sn" placeholder="Nova subdivisão" autocomplete="off"><input id="sq" type="number" min="0" inputmode="numeric" placeholder="Qtd"><button class="go full" data-sadd="${i}">Adicionar subdivisão</button></div><div class="reg" id="smsg"></div></div>`:"";
-    return `<div class="estw"><div class="est"><span class="nm">${esc(p[0])}<small class="pr">R$ <input data-p="${i}" inputmode="decimal" value="${precoTxt(p[1])}" aria-label="Preço de ${esc(p[0])}"></small>${sp.length&&pend(p)?`<small style="color:var(--bad)">${pend(p)} a distribuir</small>`:""}</span>${qtd}
-      <span class="acoes"><button class="rm" style="color:var(--text)" data-sa="${i}">${sp.length?`Subdivisões (${sp.length})`:"Subdividir"}</button><button class="rm" data-r="${i}">${confirma===i?"Confirmar":"Remover"}</button></span></div>${painel}</div>`;
+    const pw=wAberto===i?`<div class="subpanel"><div class="form" style="margin-top:0"><input id="wq" type="number" min="1" inputmode="numeric" placeholder="Quantidade perdida">${sp.length?`<select class="sel" id="ws" style="max-width:none">${sp.map(x=>`<option value="${esc(x.nome)}">${esc(x.nome)} (${x.qtd})</option>`).join("")}</select>`:"<span></span>"}<input class="full" id="wm" placeholder="Motivo (ex: venceu, caiu, estragou)" autocomplete="off"><button class="go full" data-wok="${i}" style="background:var(--bad);color:var(--bg)">Registrar desperdício</button></div><div class="reg" id="wmsg">Desconta do estoque e conta como perda no valor do custo.</div></div>`:"";
+    return `<div class="estw"><div class="est"><span class="nm">${esc(p[0])}<small class="pr">R$ <input data-p="${i}" inputmode="decimal" value="${precoTxt(p[1])}" aria-label="Preço de ${esc(p[0])}"></small><small class="pr">Custo R$ <input data-c="${i}" inputmode="decimal" value="${precoTxt(cu)}" aria-label="Custo de ${esc(p[0])}"></small>${cu>0?`<small style="color:var(--ok)">Lucro por unidade: ${fmt(p[1]-cu)} (${Math.round((p[1]-cu)/cu*100)}% sobre o custo)</small>`:`<small>Defina o custo para ver o lucro</small>`}${sp.length&&pend(p)?`<small style="color:var(--bad)">${pend(p)} a distribuir</small>`:""}</span>${qtd}
+      <span class="acoes"><button class="rm" style="color:var(--text)" data-sa="${i}">${sp.length?`Subdivisões (${sp.length})`:"Subdividir"}</button><button class="rm" style="color:var(--text)" data-w="${i}">Desperdício</button><button class="rm" data-r="${i}">${confirma===i?"Confirmar":"Remover"}</button></span></div>${painel}${pw}</div>`;
   }).join("");
   $("elista").innerHTML=l||'<div class="vazio">Catálogo vazio</div>';
 }
@@ -463,19 +484,22 @@ function renderEstoque(){
   $("v-estoque").innerHTML=`<div id="epend"></div><div class="form">
     <input class="full" id="en" placeholder="Nome do produto" autocomplete="off">
     <input id="ep" inputmode="decimal" placeholder="Preço (5,00)" autocomplete="off">
-    <input id="eq" type="number" min="0" inputmode="numeric" placeholder="Quantia">
+    <input id="ec" inputmode="decimal" placeholder="Custo (opcional)" autocomplete="off">
+    <input class="full" id="eq" type="number" min="0" inputmode="numeric" placeholder="Quantia">
     <button class="go full" id="ea">Adicionar ao catálogo</button></div>
     <div class="reg" id="emsg"></div>
-    <h3>Estoque atual (vermelho: 5 ou menos). O preço pode ser editado.</h3><div class="card" id="elista"></div>`;
+    <h3>Estoque atual (vermelho: 5 ou menos). Preço e custo podem ser editados.</h3><div class="card" id="elista"></div>
+    <h3>Desperdício</h3><div id="dresumo"></div>${barraFiltro("desp")}<div id="dlista"></div>`;
   listaEstoque();renderPend();
+  ligaFiltro("desp",renderDesp);renderDesp();
   $("ea").onclick=()=>{
-    const n=$("en").value.trim(),p=reais($("ep").value),q=Math.max(0,parseInt($("eq").value)||0);
+    const n=$("en").value.trim(),p=reais($("ep").value),q=Math.max(0,parseInt($("eq").value)||0),cu=$("ec").value.trim()?reais($("ec").value):null;
     if(!n||!$("ep").value.trim()){$("emsg").textContent="Informe o nome e o preço.";return}
     const k=t=>t.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"");
     const i=PRODUTOS.findIndex(x=>k(x[0])===k(n));
-    if(i>=0){PRODUTOS[i][1]=p;addQtd(PRODUTOS[i],q);PRODUTOS[i][3]=1;$("emsg").textContent=`${PRODUTOS[i][0]} já existia: preço atualizado, estoque agora ${PRODUTOS[i][2]}.`}
-    else{PRODUTOS.push([n[0].toUpperCase()+n.slice(1),p,q,1]);$("emsg").textContent=`${n} cadastrado com ${q} em estoque.`}
-    salvaP();["en","ep","eq"].forEach(id=>$(id).value="");listaEstoque();renderGrid();
+    if(i>=0){PRODUTOS[i][1]=p;if(cu!==null)PRODUTOS[i][7]=cu;addQtd(PRODUTOS[i],q);PRODUTOS[i][3]=1;$("emsg").textContent=`${PRODUTOS[i][0]} já existia: preço atualizado, estoque agora ${PRODUTOS[i][2]}.`}
+    else{PRODUTOS.push([n[0].toUpperCase()+n.slice(1),p,q,1,[],0,undefined,cu||0]);$("emsg").textContent=`${n} cadastrado com ${q} em estoque.`}
+    salvaP();["en","ep","ec","eq"].forEach(id=>$(id).value="");listaEstoque();renderGrid();
   };
   $("epend").onclick=e=>{
     const b=e.target.closest("button");if(!b)return;const d=b.dataset;
@@ -485,7 +509,13 @@ function renderEstoque(){
   };
   $("elista").onclick=e=>{
     const b=e.target.closest("button");if(!b)return;const d=b.dataset;
-    if(d.e!==undefined){const i=d.e;PRODUTOS[i][2]=Math.max(0,PRODUTOS[i][2]+ +d.d)}
+    if(d.w!==undefined){const i=+d.w;wAberto=wAberto===i?null:i}
+    else if(d.wok!==undefined){
+      const msg=registraDesperdicio(+d.wok,parseInt($("wq").value),$("ws")?$("ws").value:"",$("wm").value.trim());
+      if(msg){$("wmsg").textContent=msg;return}
+      wAberto=null;listaEstoque();renderPend();renderDesp();renderBar();return;
+    }
+    else if(d.e!==undefined){const i=d.e;PRODUTOS[i][2]=Math.max(0,PRODUTOS[i][2]+ +d.d)}
     else if(d.r!==undefined){const i=+d.r;if(confirma===i){PRODUTOS[i][3]=0;delete cart[i];confirma=null;renderGrid();renderBar()}else confirma=i}
     else if(d.sa!==undefined){const i=+d.sa;subAberto=subAberto===i?null:i}
     else if(d.sb!==undefined){const [i,k,v]=d.sb.split(":").map(Number),p=PRODUTOS[i];subs(p)[k].qtd=Math.max(0,subs(p)[k].qtd+v);somaSubs(p)}
@@ -509,6 +539,7 @@ function renderEstoque(){
       PRODUTOS[i][1]=reais(t.value);t.value=precoTxt(PRODUTOS[i][1]);
       salvaP();renderGrid();renderBar();return;
     }
+    if(t.dataset.c!==undefined){const i=t.dataset.c;PRODUTOS[i][7]=/\d/.test(t.value)?reais(t.value):0;salvaP();listaEstoque();return}
     if(t.dataset.sq!==undefined){const [i,k]=t.dataset.sq.split(":").map(Number),p=PRODUTOS[i];subs(p)[k].qtd=Math.max(0,parseInt(t.value)||0);somaSubs(p);salvaP();listaEstoque();renderPend();return}
     const i=t.dataset.q;if(i===undefined)return;
     PRODUTOS[i][2]=Math.max(0,parseInt(t.value)||0);salvaP();listaEstoque();
@@ -533,46 +564,109 @@ function listaRegistro(){
     const dt=x.ts?new Date(x.ts):null;
     const cartao=x.maq?`<small>${esc(x.maq)}${x.conta?" ("+esc(x.conta)+")":""}, taxa ${pct(x.taxa)}%${x.extra?` (com ${pct(x.extra)}% adicional)`:""}: desconto de ${fmt(taxa(x))}</small>`:"";
     const liq=x.maq?`<small class="liq">Líquido ${fmt(x.liquido)}</small>`:"";
-    return `<div class="rg"><span>${dt?(data?dm(dt)+" ":"")+p2(dt.getHours())+":"+p2(dt.getMinutes())+" - ":""}${esc(x.desc||x.linha)}<small>${esc(x.metodo)}</small>${cartao}</span><span class="vl"><b>${fmt(x.total)}</b>${liq}</span><button class="rm" data-rv="${x._i}">Remover</button></div>`;
+    return `<div class="rg"><span>${dt?(data?dm(dt)+" ":"")+p2(dt.getHours())+":"+p2(dt.getMinutes())+" - ":""}${esc(x.desc||x.linha)}<small>${esc(x.metodo)}${x.consumo?" - não entra no total vendido":""}${x.manual?" - lançado à mão":""}</small>${cartao}</span><span class="vl"><b>${fmt(x.total)}</b>${liq}${x.custo>0&&!x.consumo?`<small class="liq">Lucro ${fmt(x.total-(x.maq?x.total-x.liquido:0)-x.custo)}</small>`:""}</span><button class="rm" data-rv="${x._i}">Remover</button></div>`;
   };
-  const bloco=(tit,sub,l,data)=>{
-    let bt=0,tx=0,fi=0;l.forEach(x=>{bt+=x.total;tx+=taxa(x);fi+=fiado(x)});
+  const bloco=(tit,sub,l,data,desp)=>{
+    const c=calcVendas(l),dp=desp||0,lucro=c.lv-c.cons-dp;
+    const temLucro=l.some(x=>x.custo!==undefined)||c.cons>0||dp>0;
     return `<div class="dia"><span>${tit}</span><span>${sub}</span></div><div class="card" style="padding:0 14px">${l.map(x=>linha(x,data)).join("")}</div>
-      <div class="resumo"><div><span>Total vendido</span><b>${fmt(bt)}</b></div><div><span>Taxas das maquininhas</span><b>−${fmt(tx)}</b></div>${fi?`<div><span>Fiado, a receber</span><b>−${fmt(fi)}</b></div>`:""}<div class="fin2"><span>Líquido recebido</span><b>${fmt(bt-tx-fi)}</b></div></div>`;
+      <div class="resumo"><div><span>Total vendido</span><b>${fmt(c.bt)}</b></div><div><span>Taxas das maquininhas</span><b>−${fmt(c.tx)}</b></div>${c.fi?`<div><span>Fiado, a receber</span><b>−${fmt(c.fi)}</b></div>`:""}<div class="fin2"><span>Líquido recebido</span><b>${fmt(c.bt-c.tx-c.fi)}</b></div></div>
+      ${temLucro?`<div class="resumo" style="margin-top:8px"><div><span>Custo dos produtos vendidos</span><b>−${fmt(c.cu)}</b></div><div><span>Lucro das vendas</span><b>${fmt(c.lv)}</b></div>${c.cons?`<div><span>Consumo pessoal (custo)</span><b>−${fmt(c.cons)}</b></div>`:""}${dp?`<div><span>Desperdício (custo)</span><b>−${fmt(dp)}</b></div>`:""}<div class="fin2"><span>Lucro do dia</span><b style="color:${lucro<0?"var(--bad)":"var(--ok)"}">${fmt(lucro)}</b></div>${c.cu>0?`<div class="reg" style="margin:4px 0 0">Lucro de ${Math.round(c.lv/c.cu*100)}% sobre o custo</div>`:""}${c.sem?`<div class="reg" style="margin:4px 0 0">${c.sem} venda${c.sem>1?"s":""} sem custo registrado não entra${c.sem>1?"m":""} no lucro.</div>`:""}</div>`:""}`;
   };
   const n=l=>`${l.length} venda${l.length>1?"s":""}`;
   if(porData("registro")){
     const dias={};h.forEach(x=>(dias[x.dia]=dias[x.dia]||[]).push(x));
-    box.innerHTML=Object.keys(dias).map(k=>{const [a,m,d]=k.split("-");return bloco(`${d}/${m}/${a}`,n(dias[k]),dias[k],false)}).join("");
+    box.innerHTML=Object.keys(dias).map(k=>{const [a,m,d]=k.split("-");return bloco(`${d}/${m}/${a}`,n(dias[k]),dias[k],false,calcDesp(DESP.filter(w=>w.dia===k)))}).join("");
   }else box.innerHTML=bloco("Resultado",n(h),h,true);
   box.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{const i=+b.dataset.rv,u=lerHist()[i];confirmar(`Apagar esta venda: ${u.desc||u.linha}, ${fmt(u.total)}? O estoque volta e, se foi fiado, sai da conta da pessoa.`,()=>apagarVenda(i))});
 }
 
 /* Fiados */
 const saldo=p=>p.compras.reduce((s,c)=>s+c.total,0)-p.pagos.reduce((s,c)=>s+c.valor,0);
+let editF=null,secAberta=null,ultDataF="";
+const infoTxt=p=>{const i=p.info||{};return [i.telefone,i.documento,i.email].filter(Boolean).join(" - ")};
 function renderFiados(){
   const v=$("v-fiados");
   if(aberta!==null){
-    const p=PESSOAS[aberta],s=saldo(p);
-    const ev=[...p.compras.map((c,k)=>({...c,t:"c",k})),...p.pagos.map((c,k)=>({...c,t:"p",k,total:c.valor,desc:"Pagamento"}))].sort((a,b)=>b.ts-a.ts);
+    const p=PESSOAS[aberta],s=saldo(p),i=p.info||{},hoje=chaveDia(new Date());
+    const ev=[...p.compras.map((c,k)=>({...c,t:"c",k})),...p.pagos.map((c,k)=>({...c,t:"p",k,total:c.valor,desc:"Pagamento"+(c.forma?` (${c.forma})`:"")}))].sort((a,b)=>b.ts-a.ts);
+    const ed=editF!==null?p.compras[editF]:null;
+    const vendaEd=ed?lerHist().find(x=>x.ts===ed.ts&&ehFiado(x)):null;
+    const travado=!!(vendaEd&&vendaEd.it);
     v.innerHTML=`<div class="top"><button class="back" id="fv">Voltar</button><h2>${esc(p.nome)}</h2><span></span></div>
+      ${infoTxt(p)?`<div class="reg" style="margin:0 0 8px">${esc(infoTxt(p))}${i.telefone?` - <a href="tel:${esc(i.telefone.replace(/[^\\d+]/g,""))}" style="color:var(--green)">Ligar</a>`:""}</div>`:""}
       <div class="res ${s>0?"bad":"ok"}"><div class="l">${s>0?"Deve":"Em dia"}</div><div class="v">${fmt(Math.max(s,0))}</div></div>
-      <div class="form"><input class="full" id="fp" inputmode="decimal" placeholder="Valor que pagou (ex: 20,00)" autocomplete="off"><button class="go full" id="fpb">Registrar pagamento</button></div>
+      <details open><summary>${ed?"Editar fiado":"Adicionar fiado (caderno ou novo)"}</summary><div class="form">
+        <label class="full">O que foi comprado<input id="fad" autocomplete="off" value="${ed?esc(ed.desc):""}"${travado?" disabled":""}></label>
+        <label>Valor<input id="fav" inputmode="decimal" placeholder="12,50" autocomplete="off" value="${ed?precoTxt(ed.total):""}"${travado?" disabled":""}></label>
+        <label>Data<input id="fadt" type="date" max="${hoje}" value="${ed?chaveDia(new Date(ed.ts)):(ultDataF||hoje)}"></label>
+        <label class="full">Hora (opcional)<input id="fah" type="time" value="${ed?hhmm(ed.ts):"12:00"}"></label>
+        <button class="go full" id="fab">${ed?"Salvar alteração":"Adicionar fiado"}</button>${ed?`<button class="chip full" id="fac">Cancelar edição</button>`:""}</div>
+        <div class="reg">${travado?"Esta compra foi feita pelo caixa, com produtos. Só a data pode mudar. ":""}Vai para o Registro de vendas na data escolhida e não mexe no estoque.</div><div class="reg" id="famsg"></div></details>
+      <details data-sec="pag" ${secAberta==="pag"?"open":""}><summary>Registrar pagamento</summary><div class="form">
+        <label>Valor<input id="fp" inputmode="decimal" placeholder="20,00" autocomplete="off"></label>
+        <label>Recebido em<select id="ff" class="sel" style="max-width:none"><option>Dinheiro</option><option>Pix</option><option>Cartão</option><option>Outro</option></select></label>
+        <label class="full">Data<input id="fpd" type="date" max="${hoje}" value="${hoje}"></label>
+        <button class="go full" id="fpb">Registrar pagamento</button></div>
+        <div class="reg" id="fpmsg">Dinheiro recebido hoje entra no caixa. Pagamentos de dias anteriores não entram.</div></details>
+      <details data-sec="info" ${secAberta==="info"?"open":""}><summary>Dados da pessoa (opcional)</summary><div class="form">
+        <label>Telefone<input id="fi1" type="tel" autocomplete="off" value="${esc(i.telefone||"")}"></label>
+        <label>Documento (CPF, RG...)<input id="fi2" autocomplete="off" value="${esc(i.documento||"")}"></label>
+        <label class="full">E-mail<input id="fi3" type="email" autocomplete="off" value="${esc(i.email||"")}"></label>
+        <label class="full">Endereço<input id="fi4" autocomplete="off" value="${esc(i.endereco||"")}"></label>
+        <label class="full">Observações<input id="fi5" autocomplete="off" value="${esc(i.obs||"")}"></label>
+        <button class="go full" id="fisave">Salvar dados</button></div><div class="reg" id="fimsg"></div></details>
       <h3>Histórico</h3>${ev.length?`<div class="chips" style="margin-bottom:8px"><button class="chip" id="fu">Apagar último registro</button><button class="chip" id="ft">Apagar tudo</button></div>`:""}${barraFiltro("fiado")}<div id="fhl"></div>`;
-    $("fv").onclick=()=>{aberta=null;renderFiados()};
-    const tirar=e=>{if(e.t==="c")p.compras.splice(e.k,1);else p.pagos.splice(e.k,1);guardar("mm_pessoas",PESSOAS);renderFiados()};
-    const aviso=e=>e.t==="c"?`Remover da conta de ${p.nome}: ${e.desc}, ${fmt(e.total)}? O valor sai da dívida. O Registro de vendas não muda.`:`Remover o pagamento de ${fmt(e.total)} da conta de ${p.nome}? A dívida volta a subir.`;
+    $("fv").onclick=()=>{aberta=null;editF=null;renderFiados()};
+    v.querySelectorAll("details[data-sec]").forEach(dt=>dt.ontoggle=()=>{if(dt.open)secAberta=dt.dataset.sec;else if(secAberta===dt.dataset.sec)secAberta=null});
+    $("fab").onclick=()=>{
+      const dtS=$("fadt").value,hS=$("fah").value,desc=$("fad").value.trim(),val=reais($("fav").value);
+      const msg=ed?editaFiado(p,editF,desc,val,dtS,hS):criaFiado(p,desc,val,dtS,hS);
+      if(msg){$("famsg").textContent=msg;return}
+      ultDataF=dtS;const foi=ed;editF=null;renderFiados();
+      $("famsg").textContent=foi?"Fiado alterado.":"Fiado adicionado e lançado no Registro.";
+    };
+    if(ed)$("fac").onclick=()=>{editF=null;renderFiados()};
+    $("fpb").onclick=()=>{
+      const msg=criaPagamento(p,reais($("fp").value),$("ff").value,$("fpd").value);
+      if(msg){$("fpmsg").textContent=msg;return}
+      secAberta="pag";renderFiados();$("fpmsg").textContent="Pagamento registrado.";
+    };
+    $("fisave").onclick=()=>{
+      const inf={telefone:$("fi1").value.trim(),documento:$("fi2").value.trim(),email:$("fi3").value.trim(),endereco:$("fi4").value.trim(),obs:$("fi5").value.trim()};
+      Object.keys(inf).forEach(k=>{if(!inf[k])delete inf[k]});
+      if(Object.keys(inf).length)p.info=inf;else delete p.info;
+      guardar("mm_pessoas",PESSOAS);secAberta="info";renderFiados();$("fimsg").textContent="Dados salvos.";
+    };
+    const manual=e=>lerHist().some(x=>x.manual&&x.ts===e.ts&&ehFiado(x));
+    const tirar=e=>{
+      if(e.t==="c"){
+        const c=p.compras[e.k],h=lerHist(),j=h.findIndex(x=>x.manual&&x.ts===c.ts&&ehFiado(x));
+        if(j>=0){h.splice(j,1);salvarHist(h)}
+        p.compras.splice(e.k,1);
+      }else{
+        const pg=p.pagos[e.k];
+        CAIXA=CAIXA.filter(m=>!(m.tipo==="fiado"&&m.ref===norm(p.nome)+":"+pg.ts));guardar("mm_caixa",CAIXA);
+        p.pagos.splice(e.k,1);
+      }
+      guardar("mm_pessoas",PESSOAS);renderFiados();
+    };
+    const aviso=e=>e.t==="c"?`Remover da conta de ${p.nome}: ${e.desc}, ${fmt(e.total)}? O valor sai da dívida.${manual(e)?" Ele também sai do Registro de vendas.":" O Registro de vendas não muda."}`:`Remover o pagamento de ${fmt(e.total)} da conta de ${p.nome}? A dívida volta a subir.${e.caixa?" O dinheiro também sai do caixa.":""}`;
     if(ev.length){
       $("fu").onclick=()=>confirmar(aviso(ev[0]),()=>tirar(ev[0]));
-      $("ft").onclick=()=>confirmar(`Apagar TODO o histórico de ${p.nome}? A dívida zera e não dá para desfazer. O Registro de vendas não muda.`,()=>{p.compras=[];p.pagos=[];guardar("mm_pessoas",PESSOAS);renderFiados()});
+      $("ft").onclick=()=>confirmar(`Apagar TODO o histórico de ${p.nome}? A dívida zera, os fiados lançados à mão saem do Registro e os pagamentos em dinheiro saem do caixa. Não dá para desfazer.`,()=>{
+        salvarHist(lerHist().filter(x=>!(x.manual&&x.metodo==="Fiado - "+p.nome)));
+        CAIXA=CAIXA.filter(m=>!(m.tipo==="fiado"&&String(m.ref||"").startsWith(norm(p.nome)+":")));guardar("mm_caixa",CAIXA);
+        p.compras=[];p.pagos=[];guardar("mm_pessoas",PESSOAS);renderFiados();
+      });
     }
     const listaF=()=>{
       const box=$("fhl"),l=filtra("fiado",ev,x=>`${x.desc} ${fmt(x.total)}`,x=>x.total,x=>x.ts);
-      box.innerHTML=l.length?`<div class="card">${l.map(x=>{const d=new Date(x.ts);return `<div class="rg"><span>${dm(d)} - ${p2(d.getHours())}:${p2(d.getMinutes())} ${esc(x.desc)}</span><b style="color:var(--${x.t==="c"?"bad":"ok"})">${x.t==="c"?"":"−"}${fmt(x.total)}</b><button class="rm" data-rm="${x.t}${x.k}">Remover</button></div>`}).join("")}</div>`:`<div class="vazio">${ev.length?"Nada encontrado.":"Sem movimentações"}</div>`;
+      box.innerHTML=l.length?`<div class="card">${l.map(x=>{const d=new Date(x.ts);return `<div class="rg"><span>${dm(d)}/${d.getFullYear()} - ${hhmm(x.ts)} ${esc(x.desc)}</span><b style="color:var(--${x.t==="c"?"bad":"ok"})">${x.t==="c"?"":"−"}${fmt(x.total)}</b><span class="acoes">${x.t==="c"?`<button class="rm" style="color:var(--text)" data-ed="${x.k}">Editar</button>`:""}<button class="rm" data-rm="${x.t}${x.k}">Remover</button></span></div>`}).join("")}</div>`:`<div class="vazio">${ev.length?"Nada encontrado.":"Sem movimentações"}</div>`;
       box.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{const x=ev.find(y=>y.t+y.k===b.dataset.rm);confirmar(aviso(x),()=>tirar(x))});
+      box.querySelectorAll("[data-ed]").forEach(b=>b.onclick=()=>{editF=+b.dataset.ed;renderFiados();window.scrollTo(0,0)});
     };
     ligaFiltro("fiado",listaF);listaF();
-    $("fpb").onclick=()=>{const x=reais($("fp").value);if(x<=0)return;p.pagos.push({ts:Date.now(),valor:x});guardar("mm_pessoas",PESSOAS);renderFiados()};
     return;
   }
   v.innerHTML=`<div class="form"><input class="full" id="fn" placeholder="Nome (ex: Celio prefeitura)" autocomplete="off"><button class="go full" id="fa">Cadastrar pessoa</button></div>
@@ -581,14 +675,15 @@ function renderFiados(){
   const lista=()=>{
     const q=norm(FILT.pessoas.q),ult=p=>Math.max(0,...p.compras.map(c=>c.ts),...p.pagos.map(c=>c.ts));
     const f={divida:(x,y)=>saldo(y.p)-saldo(x.p),menor:(x,y)=>saldo(x.p)-saldo(y.p),gasto:(x,y)=>gastoTotal(y.p)-gastoTotal(x.p),az:(x,y)=>norm(x.p.nome).localeCompare(norm(y.p.nome)),recente:(x,y)=>ult(y.p)-ult(x.p)}[FILT.pessoas.o];
-    const r=PESSOAS.map((p,i)=>({p,i})).filter(x=>!q||norm(x.p.nome).includes(q)).sort(f).map(({p,i})=>{const s=saldo(p);return `<button class="pessoa" data-a="${i}"><span>${esc(p.nome)}</span><span class="deve${s>0?"":" zero"}">${s>0?fmt(s):"Em dia"}</span></button>`}).join("");
+    const r=PESSOAS.map((p,i)=>({p,i})).filter(x=>!q||norm(x.p.nome+" "+infoTxt(x.p)).includes(q)).sort(f).map(({p,i})=>{const s=saldo(p);return `<button class="pessoa" data-a="${i}"><span>${esc(p.nome)}${infoTxt(p)?`<small>${esc(infoTxt(p))}</small>`:""}</span><span class="deve${s>0?"":" zero"}">${s>0?fmt(s):"Em dia"}</span></button>`}).join("");
     $("flista").innerHTML=r||`<div class="vazio">${PESSOAS.length?"Ninguém encontrado.":"Nenhuma pessoa cadastrada ainda."}</div>`;
   };
   lista();
   ligaFiltro("pessoas",lista);
-  $("flista").onclick=e=>{const b=e.target.closest("[data-a]");if(b){aberta=+b.dataset.a;renderFiados()}};
+  $("flista").onclick=e=>{const b=e.target.closest("[data-a]");if(b){aberta=+b.dataset.a;editF=null;renderFiados()}};
   $("fa").onclick=()=>{const n=$("fn").value.trim();if(!n)return;PESSOAS.push({nome:n,compras:[],pagos:[]});guardar("mm_pessoas",PESSOAS);renderFiados()};
 }
+
 
 /* Maquininhas */
 const pct=n=>String(n).replace(".",",");
@@ -639,6 +734,7 @@ function apagarVenda(i){
   const h=lerHist(),u=h.splice(i,1)[0];if(!u)return;
   if(u.it){Object.entries(u.it).forEach(([i,q])=>{const p=PRODUTOS[i];if(p){if(subs(p).length)p[5]=Math.max(0,pend(p)-q);else p[2]+=q}});guardar("mm_prod",PRODUTOS)}
   if(/^Fiado/.test(u.metodo)){PESSOAS.forEach(p=>{p.compras=p.compras.filter(c=>c.ts!==u.ts)});guardar("mm_pessoas",PESSOAS)}
+  CAIXA=CAIXA.filter(m=>!(m.tipo==="venda"&&m.ref===String(u.ts)));guardar("mm_caixa",CAIXA);
   salvarHist(h);renderRegistro();renderHoje();
 }
 
@@ -716,7 +812,7 @@ function listaGastos(){
 }
 
 /* Menu */
-const MENU=[["catalogo","Catálogo","Vender e montar pedidos"],["estoque","Estoque","Quantidades e preços"],["registro","Registro","Vendas e totais do dia"],["gastos","Gastos","Anotar o que foi gasto"],["fiados","Fiados","Contas de cada pessoa"],["maq","Maquininhas","Taxas e conta que recebe"],["backup","Backup","Salvar tudo em arquivo TXT"],["disp","Dispositivos","Quem está conectado e senha"]];
+const MENU=[["catalogo","Catálogo","Vender e montar pedidos"],["estoque","Estoque","Quantidades e preços"],["registro","Registro","Vendas e totais do dia"],["gastos","Gastos","Anotar o que foi gasto"],["fiados","Fiados","Contas de cada pessoa"],["maq","Maquininhas","Taxas e conta que recebe"],["backup","Backup","Salvar tudo em arquivo TXT"],["disp","Dispositivos","Quem está conectado e senha"],["caixa","Caixa","Saldo, notas e moedas"],["novidades","Novidades","O que mudou em cada versão"]];
 let atual="catalogo";
 const ICO={
   catalogo:'<path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
@@ -726,20 +822,21 @@ const ICO={
   fiados:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.5a3 3 0 0 1 0 5.5M18 15c2 .6 3 2.2 3 4.5"/>',
   maq:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 11h18M7 16h3"/>',
   backup:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/>',
-  disp:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'
+  disp:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+  novidades:'<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>',
+  caixa:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>'
 };
 $("menuBtn").onclick=()=>{
   const ag=new Date(),h=ag.getHours(),sau=h<12?"Bom dia":h<18?"Boa tarde":"Boa noite",hoje=chaveDia(ag);
   $("hsub").textContent=`${sau}! Hoje é ${ag.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})}.`;
-  const vs=lerHist().filter(x=>x.dia===hoje),tv=vs.reduce((a,x)=>a+x.total,0);
-  const tg=GASTOS.filter(g=>g.dia===hoje).reduce((a,g)=>a+g.valor,0),ab=contasAbertas();
-  $("menustats").innerHTML=`<button class="stat" data-go="registro"><span>Vendas hoje</span><b>${fmt(tv)}</b></button><button class="stat" data-go="gastos"><span>Gastos hoje</span><b>${fmt(tg)}</b></button><button class="stat${ab?" bad":""}" data-go="contas"><span>Contas</span><b>${ab?ab+" em aberto":"Em dia"}</b></button>`;
+  const ld=lucroDia(hoje),tg=GASTOS.filter(g=>g.dia===hoje).reduce((a,g)=>a+g.valor,0),ab=contasAbertas(),dsp=calcDesp(DESP.filter(d=>d.dia===hoje));
+  $("menustats").innerHTML=`<button class="stat" data-go="registro"><span>Vendas hoje</span><b>${fmt(ld.bt)}</b></button><button class="stat" data-go="registro"><span>Lucro hoje</span><b style="${ld.lucro<0?"color:var(--bad)":""}">${fmt(ld.lucro)}</b></button><button class="stat" data-go="gastos"><span>Gastos hoje</span><b>${fmt(tg)}</b></button><button class="stat" data-go="caixa"><span>Dinheiro no caixa</span><b>${fmt(saldoCaixa())}</b></button><button class="stat" data-go="estoque"><span>Desperdício hoje</span><b>${fmt(dsp)}</b></button><button class="stat${ab?" bad":""}" data-go="contas"><span>Contas</span><b>${ab?ab+" em aberto":"Em dia"}</b></button>`;
   $("menugrid").innerHTML=MENU.map(([v,n,d])=>`<button class="mbtn${v===atual?" on":""}" data-v="${v}">${v==="estoque"&&pendTotal()?`<i class="dot">${pendTotal()}</i>`:""}<span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[v]}</svg></span><b>${n}</b><span class="md">${d}</span></button>`).join("");
   $("menu").classList.add("open");
 };
 $("menustats").onclick=e=>{
   const b=e.target.closest("[data-go]");if(!b)return;
-  const g=b.dataset.go;ir(g==="registro"?"registro":"gastos");
+  const g=b.dataset.go;ir(g==="registro"?"registro":g==="caixa"?"caixa":g==="estoque"?"estoque":"gastos");
   if(g==="contas"){gTela="contas";renderGastos()}
 };
 $("fecharMenu").onclick=()=>$("menu").classList.remove("open");
@@ -857,7 +954,7 @@ function renderContas(){
 }
 
 /* Pesquisa e ordenação dos registros */
-const FILT={pessoas:{q:"",o:"az"},registro:{q:"",o:"recente"},gastos:{q:"",o:"recente"},pagas:{q:"",o:"recente"},fiado:{q:"",o:"recente"}};
+const FILT={pessoas:{q:"",o:"az"},registro:{q:"",o:"recente"},gastos:{q:"",o:"recente"},pagas:{q:"",o:"recente"},fiado:{q:"",o:"recente"},desp:{q:"",o:"recente"},caixa:{q:"",o:"recente"}};
 const ORDP=[["divida","Maior dívida"],["menor","Menor dívida"],["gasto","Maior gasto total"],["az","Nome A-Z"],["recente","Mais recente"]];
 const gastoTotal=p=>p.compras.reduce((a,c)=>a+c.total,0);
 const ORD=[["recente","Mais recente"],["antiga","Mais antiga"],["menor","Menor preço"],["maior","Maior preço"],["az","Nome A-Z"]];
@@ -890,7 +987,7 @@ function perguntarTipo(texto,aoEscolher){
 
 /* Backup manual em arquivo TXT */
 const dhf=ts=>{const x=new Date(ts);return `${dm(x)}/${x.getFullYear()} ${p2(x.getHours())}:${p2(x.getMinutes())}`};
-function dadosBackup(){return {app:"mm-caixa",versao:1,gerado:Date.now(),produtos:PRODUTOS,vendas:lerHist(),pessoas:PESSOAS,gastos:GASTOS,contas:CONTAS,pagas:PAGAS,maq:MAQ,mesas:mesas}}
+function dadosBackup(){return {app:"mm-caixa",versao:1,gerado:Date.now(),produtos:PRODUTOS,vendas:lerHist(),pessoas:PESSOAS,gastos:GASTOS,contas:CONTAS,pagas:PAGAS,maq:MAQ,mesas:mesas,caixa:CAIXA,contagens:CONTAGENS,desp:DESP}}
 function textoBackup(){
   const L=[],sec=t=>L.push("","=".repeat(50),t,"=".repeat(50)),hist=lerHist();
   L.push("M&M DELÍCIAS - BACKUP",`Gerado em ${dhf(Date.now())}`);
@@ -905,10 +1002,17 @@ function textoBackup(){
   sec(`FIADOS (${PESSOAS.length} pessoas)`);
   PESSOAS.forEach(p=>{
     L.push("",`${p.nome} - deve ${fmt(Math.max(saldo(p),0))}`);
+    if(infoTxt(p))L.push("   Dados: "+infoTxt(p)+(p.info&&p.info.endereco?" | "+p.info.endereco:"")+(p.info&&p.info.obs?" | "+p.info.obs:""));
     [...p.compras.map(c=>({...c,t:"c"})),...p.pagos.map(c=>({...c,t:"p",total:c.valor,desc:"Pagamento"}))].sort((a,b)=>a.ts-b.ts).forEach(e=>L.push(`   ${dhf(e.ts)} | ${e.desc} | ${e.t==="c"?"":"-"}${fmt(e.total)}`));
   });
   sec(`ESTOQUE (${PRODUTOS.filter(p=>p[3]).length} produtos)`);
-  PRODUTOS.forEach(p=>{if(p[3])L.push(`${p[0]} | ${fmt(p[1])} | estoque ${p[2]}`+(subs(p).length?` (${subs(p).map(x=>x.nome+" "+x.qtd).join(", ")})`:"")+(pend(p)?` | ${pend(p)} a distribuir`:""))});
+  PRODUTOS.forEach(p=>{if(p[3])L.push(`${p[0]} | preço ${fmt(p[1])}${custoDe(p)?` | custo ${fmt(custoDe(p))}`:""} | estoque ${p[2]}`+(subs(p).length?` (${subs(p).map(x=>x.nome+" "+x.qtd).join(", ")})`:"")+(pend(p)?` | ${pend(p)} a distribuir`:""))});
+  sec(`CAIXA (saldo ${fmt(saldoCaixa())})`);
+  CAIXA.forEach(m=>L.push(`${dhf(m.ts)} | ${ROT_CAIXA[m.tipo]}${m.motivo?": "+m.motivo:""} | ${m.valor>0?"+":""}${fmt(m.valor)}`));
+  sec(`CONTAGENS DE NOTAS E MOEDAS (${CONTAGENS.length})`);
+  CONTAGENS.forEach(c=>L.push(`${dhf(c.ts)} | total ${fmt(c.total)} | ${Object.entries(c.qtds).map(([v,n])=>n+"x "+fmt(+v)).join(", ")}`));
+  sec(`DESPERDÍCIO (${DESP.length})`);
+  DESP.forEach(d=>L.push(`${dhf(d.ts)} | ${d.nome}${d.sub?" - "+d.sub:""} | ${d.qtd} un. | ${fmt(d.valor)}${d.motivo?" | "+d.motivo:""}`));
   sec("MAQUININHAS");
   MAQ.lista.forEach((m,i)=>L.push(`${m.nome}${i===MAQ.ativa?" (em uso)":""} | conta: ${m.conta||"-"} | débito ${pct(m.deb)}% | crédito ${pct(m.cred)}% | adicional ${pct(m.extra||0)}%`));
   sec("DADOS PARA RESTAURAR NO APP (não edite esta parte)");
@@ -937,6 +1041,7 @@ function restaurar(d){
   PESSOAS=d.pessoas;guardar("mm_pessoas",PESSOAS);GASTOS=d.gastos;guardar("mm_gastos",GASTOS);
   CONTAS=d.contas;guardar("mm_contas",CONTAS);PAGAS=d.pagas;guardar("mm_pagas",PAGAS);
   MAQ=d.maq;guardar("mm_maq",MAQ);mesas=d.mesas||[];guardar("mm_mesas",mesas);
+  CAIXA=d.caixa||[];guardar("mm_caixa",CAIXA);CONTAGENS=d.contagens||[];guardar("mm_contagens",CONTAGENS);DESP=d.desp||[];guardar("mm_desp",DESP);
   cart={};extras=[];renderGrid();renderBar();renderHoje();renderBackup();
   $("bkmsg").textContent="Backup restaurado com sucesso.";
 }
@@ -976,7 +1081,7 @@ async function api(url,opts={}){
 async function iniciarSessao(){
   try{
     const r=await api("/api/eu");
-    if(r.ok){$("login").hidden=true;$("lmsg").textContent="";iniciarSync()}
+    if(r.ok){$("login").hidden=true;$("lmsg").textContent="";iniciarSync();mostraNovidadesSeNovas()}
     else if(r.status!==401){$("login").hidden=false;$("lmsg").textContent="Não consegui falar com o servidor."}
     else{$("login").hidden=false;if($("lmsg").textContent==="Verificando...")$("lmsg").textContent=""}
   }catch(e){$("login").hidden=false;$("lmsg").textContent=semServidor()}
@@ -989,7 +1094,7 @@ $("lentrar").onclick=async()=>{
     const r=await api("/api/login",{method:"POST",body:{senha,manter:$("lmanter").checked,nome:$("lnome").value.trim()}});
     if(!r.ok){$("lmsg").textContent=(r.d&&r.d.erro)||"Não foi possível entrar.";return}
     guardar("mm_nomeap",$("lnome").value.trim());
-    $("lsenha").value="";$("lmsg").textContent="";$("login").hidden=true;iniciarSync();
+    $("lsenha").value="";$("lmsg").textContent="";$("login").hidden=true;iniciarSync();mostraNovidadesSeNovas();
   }catch(e){$("lmsg").textContent=semServidor()}
   finally{$("lentrar").disabled=false}
 };
@@ -1023,12 +1128,177 @@ async function renderDisp(){
   };
 }
 
+/* ==LOGICA-INICIO== */
+/* Caixa, desperdício, custos, lucro e fiados lançados à mão */
+let CAIXA=carregar("mm_caixa",[]),CONTAGENS=carregar("mm_contagens",[]),DESP=carregar("mm_desp",[]);
+let wAberto=null,contagem=null;
+const NOTAS_BRL=[20000,10000,5000,2000,1000,500,200],MOEDAS_BRL=[100,50,25,10,5,1];
+const ROT_CAIXA={inicial:"Saldo inicial",adicionar:"Adicionou ao caixa",retirar:"Retirou do caixa",venda:"Venda em dinheiro",fiado:"Pagamento de fiado"};
+const custoDe=p=>p[7]||0;
+const saldoCaixa=()=>CAIXA.reduce((a,m)=>a+m.valor,0);
+const somaContagem=q=>Object.entries(q).reduce((a,[v,n])=>a+(+v)*(n||0),0);
+const calcDesp=l=>l.reduce((a,d)=>a+d.valor,0);
+const ehFiado=x=>/^Fiado/.test(x.metodo||"");
+const hhmm=ts=>{const d=new Date(ts);return p2(d.getHours())+":"+p2(d.getMinutes())};
+function calcVendas(l){ // totais de uma lista de vendas; consumo pessoal não conta como venda
+  const r={bt:0,tx:0,fi:0,cu:0,lv:0,cons:0,sem:0,n:0};
+  l.forEach(x=>{
+    const taxa=x.maq?x.total-x.liquido:0;
+    if(x.consumo){r.cons+=x.custo||0;return}
+    r.bt+=x.total;r.tx+=taxa;r.n++;
+    if(ehFiado(x))r.fi+=x.total;
+    if(x.custo!==undefined){r.cu+=x.custo;r.lv+=x.total-taxa-x.custo}else r.sem++;
+  });
+  return r;
+}
+function lucroDia(dia){
+  const c=calcVendas(lerHist().filter(x=>x.dia===dia)),dp=calcDesp(DESP.filter(d=>d.dia===dia));
+  return {...c,desp:dp,lucro:c.lv-c.cons-dp};
+}
+function tsLivre(ms,ignorar){ // evita duas vendas com o mesmo instante
+  const ocupado=t=>lerHist().some(x=>x.ts===t&&x.ts!==ignorar)||PESSOAS.some(q=>q.compras.some(c=>c.ts===t&&c.ts!==ignorar));
+  while(ocupado(ms))ms+=1000;
+  return ms;
+}
+function dataHora(dataStr,horaStr){
+  const [a,m,d]=dataStr.split("-").map(Number),[hh,mm]=(horaStr||"12:00").split(":").map(Number);
+  return new Date(a,m-1,d,hh||0,mm||0).getTime();
+}
+function vendaFiado(p,ts,desc,valor){
+  const d=new Date(ts);
+  return {ts,dia:chaveDia(d),linha:`${p2(d.getDate())}/${p2(d.getMonth()+1)} - ${hhmm(ts)} | ${desc} | ${fmt(valor)} | Fiado - ${p.nome}`,desc,total:valor,metodo:"Fiado - "+p.nome,manual:true};
+}
+function criaFiado(p,desc,valor,dataStr,horaStr){ // devolve uma mensagem de erro, ou null se deu certo
+  if(!desc||!(valor>0)||!dataStr)return "Informe o que foi comprado, o valor e a data.";
+  const ms=dataHora(dataStr,horaStr);
+  if(ms>Date.now())return "A data está no futuro. Confira o dia.";
+  const ts=tsLivre(ms);
+  p.compras.push({ts,desc,total:valor});
+  const h=lerHist();h.push(vendaFiado(p,ts,desc,valor));h.sort((a,b)=>(a.ts||0)-(b.ts||0));salvarHist(h);
+  guardar("mm_pessoas",PESSOAS);
+  return null;
+}
+function editaFiado(p,k,desc,valor,dataStr,horaStr){
+  const c=p.compras[k];if(!c)return "Fiado não encontrado.";
+  const h=lerHist(),i=h.findIndex(x=>x.ts===c.ts&&ehFiado(x));
+  const travado=i>=0&&!!h[i].it; // feito pelo caixa, com produtos: só a data pode mudar
+  if(!travado&&(!desc||!(valor>0)))return "Informe o que foi comprado e o valor.";
+  if(!dataStr)return "Informe a data.";
+  const ms=dataHora(dataStr,horaStr);
+  if(ms>Date.now())return "A data está no futuro. Confira o dia.";
+  const velho=c.ts,mesmo=chaveDia(new Date(velho))===dataStr&&hhmm(velho)===(horaStr||"12:00");
+  const ts=mesmo?velho:tsLivre(ms,velho);
+  const nd=travado?c.desc:desc,nt=travado?c.total:valor;
+  p.compras[k]={...c,ts,desc:nd,total:nt};
+  if(i>=0){const d=new Date(ts);h[i]={...h[i],ts,dia:chaveDia(d),desc:nd,total:nt,linha:`${p2(d.getDate())}/${p2(d.getMonth()+1)} - ${hhmm(ts)} | ${nd} | ${fmt(nt)} | ${h[i].metodo}`}}
+  else h.push(vendaFiado(p,ts,nd,nt));
+  h.sort((a,b)=>(a.ts||0)-(b.ts||0));salvarHist(h);guardar("mm_pessoas",PESSOAS);
+  return null;
+}
+function criaPagamento(p,valor,forma,dataStr){
+  if(!(valor>0))return "Informe o valor.";
+  const hoje=chaveDia(new Date()),dia=dataStr||hoje,ehHoje=dia===hoje;
+  let ts=ehHoje?Date.now():dataHora(dia,"12:00");
+  if(ts>Date.now())return "A data está no futuro. Confira o dia.";
+  while(p.pagos.some(c=>c.ts===ts))ts+=1000;
+  const caixa=forma==="Dinheiro"&&ehHoje; // pagamento antigo não mexe no dinheiro de hoje
+  p.pagos.push({ts,valor,forma,caixa});
+  if(caixa)movCaixa("fiado",valor,"Pagamento de "+p.nome,{ref:norm(p.nome)+":"+ts});
+  guardar("mm_pessoas",PESSOAS);
+  return null;
+}
+function movCaixa(tipo,valor,motivo,extra){
+  let ms=Date.now();while(CAIXA.some(m=>m.id==="m"+ms))ms++;
+  CAIXA.push({id:"m"+ms,ts:ms,dia:chaveDia(new Date(ms)),tipo,valor,motivo:motivo||"",...extra});
+  guardar("mm_caixa",CAIXA);
+}
+function registraDesperdicio(i,qtd,subNome,motivo){
+  const p=PRODUTOS[i];if(!p)return "Produto não encontrado.";
+  qtd=Math.floor(qtd);if(!(qtd>0))return "Informe a quantidade perdida.";
+  const sp=subs(p);
+  if(sp.length){
+    const x=sp.find(y=>y.nome===subNome);if(!x)return "Escolha a subdivisão.";
+    if(qtd>x.qtd)return `Só tem ${x.qtd} de ${x.nome}.`;
+    x.qtd-=qtd;somaSubs(p);
+  }else{
+    if(qtd>p[2])return `Só tem ${p[2]} em estoque.`;
+    p[2]-=qtd;
+  }
+  let ms=Date.now();while(DESP.some(d=>d.id==="w"+ms))ms++;
+  const un=custoDe(p);
+  DESP.push({id:"w"+ms,ts:ms,dia:chaveDia(new Date(ms)),pid:"p-"+norm(p[0]),nome:p[0],sub:subNome||"",qtd,unit:un,valor:qtd*un,motivo:motivo||""});
+  guardar("mm_prod",PRODUTOS);guardar("mm_desp",DESP);
+  return null;
+}
+function removeDesperdicio(id){ // devolve os itens ao estoque
+  const k=DESP.findIndex(d=>d.id===id);if(k<0)return;
+  const w=DESP[k],p=PRODUTOS.find(x=>"p-"+norm(x[0])===w.pid);
+  if(p){const sp=subs(p);if(sp.length){const x=sp.find(y=>y.nome===w.sub)||sp[0];x.qtd+=w.qtd;somaSubs(p)}else p[2]+=w.qtd;guardar("mm_prod",PRODUTOS)}
+  DESP.splice(k,1);guardar("mm_desp",DESP);
+}
+/* ==LOGICA-FIM== */
+
+function renderDesp(){
+  const hoje=chaveDia(new Date()),mes=hoje.slice(0,7),soma=f=>DESP.filter(f).reduce((a,d)=>a+d.valor,0);
+  $("dresumo").innerHTML=`<div class="resumo"><div><span>Desperdício hoje</span><b>${fmt(soma(d=>d.dia===hoje))}</b></div><div><span>Neste mês</span><b>${fmt(soma(d=>d.dia.startsWith(mes)))}</b></div><div class="fin2"><span>Total</span><b style="color:var(--bad)">${fmt(soma(()=>true))}</b></div></div>`+(DESP.some(d=>!d.unit)?`<div class="reg">Itens sem custo definido contam como R$ 0,00.</div>`:"");
+  const l=filtra("desp",DESP,d=>`${d.nome} ${d.sub} ${d.motivo} ${fmt(d.valor)}`,d=>d.valor,d=>d.ts);
+  $("dlista").innerHTML=l.length?`<div class="card" style="padding:0 14px">${l.map(d=>`<div class="rg"><span>${esc(d.nome)}${d.sub?" - "+esc(d.sub):""} (${d.qtd})<small>${dhf(d.ts)}${d.motivo?" - "+esc(d.motivo):""}</small></span><b>${fmt(d.valor)}</b><button class="rm" data-dr="${d.id}">Remover</button></div>`).join("")}</div>`:`<div class="vazio">${DESP.length?"Nada encontrado.":"Nenhum desperdício registrado."}</div>`;
+  $("dlista").querySelectorAll("[data-dr]").forEach(b=>b.onclick=()=>confirmar("Remover este desperdício? Os itens voltam ao estoque.",()=>{removeDesperdicio(b.dataset.dr);renderDesp();listaEstoque();renderPend();renderBar()}));
+}
+
+function listaContagem(){
+  const den=[...NOTAS_BRL.map(c=>[c,"Nota"]),...MOEDAS_BRL.map(c=>[c,"Moeda"])];
+  $("cxcont").innerHTML=den.map(([c,t])=>`<div class="est"><span class="nm">${t} de ${fmt(c)}<small>${fmt(c*(contagem[c]||0))}</small></span><span class="qtd"><button data-cd="${c}:-1" aria-label="Retirar 1">−</button><input type="number" min="0" inputmode="numeric" data-cn="${c}" value="${contagem[c]||0}"><button data-cd="${c}:1" aria-label="Adicionar 1">+</button></span></div>`).join("");
+  const tot=somaContagem(contagem),esp=saldoCaixa(),dif=tot-esp;
+  $("cxres").innerHTML=`<div class="resumo"><div><span>Total contado</span><b>${fmt(tot)}</b></div><div><span>Saldo pelo registro</span><b>${fmt(esp)}</b></div><div class="fin2"><span>${dif===0?"Confere":dif>0?"Sobra":"Falta"}</span><b style="color:var(--${dif===0?"ok":"bad"})">${fmt(Math.abs(dif))}</b></div></div>`;
+}
+function listaCaixa(){
+  const l=filtra("caixa",CAIXA,m=>`${ROT_CAIXA[m.tipo]} ${m.motivo||""} ${fmt(Math.abs(m.valor))}`,m=>m.valor,m=>m.ts),box=$("cxlista");
+  box.innerHTML=l.length?`<div class="card" style="padding:0 14px">${l.map(m=>`<div class="rg"><span>${ROT_CAIXA[m.tipo]}${m.motivo?": "+esc(m.motivo):""}<small>${dhf(m.ts)}${m.tipo==="venda"?` - recebido ${fmt(m.recebido||0)}, troco ${fmt(m.troco||0)}`:""}</small></span><b style="color:var(--${m.valor<0?"bad":"ok"})">${m.valor>0?"+":""}${fmt(m.valor)}</b>${["inicial","adicionar","retirar"].includes(m.tipo)?`<button class="rm" data-cr="${m.id}">Remover</button>`:""}</div>`).join("")}</div>`:`<div class="vazio">${CAIXA.length?"Nada encontrado.":"Nenhum lançamento no caixa ainda."}</div>`;
+  box.querySelectorAll("[data-cr]").forEach(b=>b.onclick=()=>confirmar("Remover este lançamento do caixa?",()=>{CAIXA=CAIXA.filter(x=>x.id!==b.dataset.cr);guardar("mm_caixa",CAIXA);renderCaixa()}));
+}
+function renderCaixa(){
+  const v=$("v-caixa"),saldo=saldoCaixa();
+  if(!contagem){const u=[...CONTAGENS].sort((a,b)=>b.ts-a.ts)[0];contagem=u?{...u.qtds}:{}}
+  const hist=[...CONTAGENS].sort((a,b)=>b.ts-a.ts).slice(0,5);
+  v.innerHTML=`<div class="res ${saldo<0?"bad":"ok"}"><div class="l">Dinheiro no caixa</div><div class="v">${fmt(saldo)}</div></div>
+    <h3>Movimentar o caixa</h3>
+    <div class="form"><input id="cxv" inputmode="decimal" placeholder="Valor (ex: 50,00)" autocomplete="off"><input id="cxm" placeholder="Motivo (opcional)" autocomplete="off">
+      <button class="go" data-cx="inicial">Saldo inicial</button><button class="go" data-cx="adicionar">+ Adicionar</button>
+      <button class="go full" data-cx="retirar" style="background:var(--bad);color:var(--bg)">− Retirar</button></div>
+    <div class="reg" id="cxmsg">Vendas em dinheiro entram sozinhas, já descontando o troco.</div>
+    <h3>Notas e moedas no caixa (R$)</h3>
+    <div class="card" id="cxcont"></div><div id="cxres"></div>
+    <div class="chips" style="margin-top:8px"><button class="chip on" id="cxsalva">Salvar contagem</button><button class="chip" id="cxzera">Zerar</button></div>
+    ${hist.length?`<div class="reg">Contagens salvas: ${hist.map(c=>`${dhf(c.ts)} - ${fmt(c.total)} <button class="rm" data-ch="${c.id}">remover</button>`).join("; ")}</div>`:""}
+    <h3>Registro do caixa</h3>${barraFiltro("caixa")}<div id="cxlista"></div>`;
+  v.querySelectorAll("[data-cx]").forEach(b=>b.onclick=()=>{
+    const tipo=b.dataset.cx,val=reais($("cxv").value);
+    if(!(val>0)){$("cxmsg").textContent="Digite um valor maior que zero.";return}
+    movCaixa(tipo,tipo==="retirar"?-val:val,$("cxm").value.trim());
+    renderCaixa();$("cxmsg").textContent={inicial:"Saldo inicial registrado.",adicionar:"Valor adicionado ao caixa.",retirar:"Valor retirado do caixa."}[tipo];
+  });
+  $("cxcont").onclick=e=>{const b=e.target.closest("[data-cd]");if(!b)return;const [c,d]=b.dataset.cd.split(":").map(Number);contagem[c]=Math.max(0,(contagem[c]||0)+d);listaContagem()};
+  $("cxcont").onchange=e=>{const c=e.target.dataset.cn;if(c===undefined)return;contagem[c]=Math.max(0,parseInt(e.target.value)||0);listaContagem()};
+  $("cxzera").onclick=()=>{contagem={};listaContagem()};
+  $("cxsalva").onclick=()=>{
+    let ms=Date.now();while(CONTAGENS.some(x=>x.id==="c"+ms))ms++;
+    const q={};Object.entries(contagem).forEach(([k,n])=>{if(n>0)q[k]=n});
+    CONTAGENS.push({id:"c"+ms,ts:ms,dia:chaveDia(new Date(ms)),qtds:q,total:somaContagem(q),esperado:saldoCaixa()});
+    guardar("mm_contagens",CONTAGENS);renderCaixa();$("cxmsg").textContent="Contagem salva.";
+  };
+  v.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>confirmar("Remover esta contagem salva?",()=>{CONTAGENS=CONTAGENS.filter(x=>x.id!==b.dataset.ch);guardar("mm_contagens",CONTAGENS);contagem=null;renderCaixa()}));
+  ligaFiltro("caixa",listaCaixa);
+  listaContagem();listaCaixa();
+}
+
 /* Sincronização: telas e avisos */
 function mostraSinc(e){const b=$("sinc");b.className="sinc "+e;b.textContent={ok:"● Sincronizado",sync:"● Sincronizando...",erro:"● Sem conexão",off:"● Não sincronizado"}[e]}
 function refrescaTela(){
   renderHoje();renderGrid();renderBar();
   const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return; // não atrapalha quem está digitando
-  if(atual==="estoque"){listaEstoque();renderPend()}
+  if(atual==="estoque"){listaEstoque();renderPend();renderDesp()}
+  else if(atual==="caixa")renderCaixa();
   else if(atual==="registro")listaRegistro();
   else if(atual==="gastos"){if(gTela==="contas")renderContas();else listaGastos()}
   else if(atual==="fiados")renderFiados();
@@ -1044,8 +1314,8 @@ function escolha(tit,txt,bt){
 /* ==SYNC-INICIO== */
 /* Cada coleção vira "registros" com id. O aparelho guarda uma cópia (base) do que o servidor já conhece
    e envia só o que mudou; o servidor junta tudo e devolve as novidades. */
-const CHAVES_SYNC=new Set(["mm_prod","mm_vendas","mm_pessoas","mm_gastos","mm_contas","mm_pagas","mm_maq","mm_mesas"]);
-const COLS=["produtos","vendas","gastos","pessoas","fiado","contas","pagas","maq","mesas"];
+const CHAVES_SYNC=new Set(["mm_prod","mm_vendas","mm_pessoas","mm_gastos","mm_contas","mm_pagas","mm_maq","mm_mesas","mm_caixa","mm_contagens","mm_desp"]);
+const COLS=["produtos","vendas","gastos","pessoas","fiado","contas","pagas","maq","mesas","caixa","contagens","desperdicios"];
 const MARGEM=10000000;
 const sync={ligado:false,rodando:false,perguntando:false,adiou:false,base:null,desde:0,visto:0,falhou:false,timer:null};
 const gravaLocal=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -1055,34 +1325,37 @@ const hashTxt=t=>{let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;
 const idVenda=x=>"v"+(x.ts?x.ts:"l"+hashTxt(JSON.stringify(x)));
 function leitura(){
   const r=vazio();
-  PRODUTOS.forEach((p,i)=>{r.produtos["p-"+norm(p[0])]={nome:p[0],preco:p[1],estoque:p[2],ativo:p[3],subs:p[4]||[],pend:p[5]||0,ord:p[6]!==undefined?p[6]:i}});
+  PRODUTOS.forEach((p,i)=>{r.produtos["p-"+norm(p[0])]={nome:p[0],preco:p[1],estoque:p[2],ativo:p[3],subs:p[4]||[],pend:p[5]||0,ord:p[6]!==undefined?p[6]:i,custo:p[7]||0}});
   lerHist().forEach(x=>{r.vendas[idVenda(x)]=x});
   GASTOS.forEach(g=>{r.gastos["g"+g.ts]=g});
   PESSOAS.forEach(p=>{
-    const id=norm(p.nome);r.pessoas[id]={nome:p.nome};
+    const id=norm(p.nome);r.pessoas[id]={nome:p.nome,info:p.info};
     p.compras.forEach(c=>{r.fiado[id+":c:"+c.ts]={p:id,t:"c",ts:c.ts,desc:c.desc,total:c.total}});
-    p.pagos.forEach(c=>{r.fiado[id+":p:"+c.ts]={p:id,t:"p",ts:c.ts,valor:c.valor}});
+    p.pagos.forEach(c=>{r.fiado[id+":p:"+c.ts]={p:id,t:"p",ts:c.ts,valor:c.valor,forma:c.forma,caixa:c.caixa}});
   });
   CONTAS.forEach(c=>{r.contas[c.id]=c});
   PAGAS.forEach(x=>{r.pagas[x.pid]=x});
   r.maq.u=MAQ;
   mesas.forEach(m=>{r.mesas[m.nome]=m});
+  CAIXA.forEach(m=>{r.caixa[m.id]=m});CONTAGENS.forEach(c=>{r.contagens[c.id]=c});DESP.forEach(d=>{r.desperdicios[d.id]=d});
   return r;
 }
 function hidratar(s){
-  if(Object.keys(s.produtos).length)PRODUTOS=Object.values(s.produtos).sort((a,b)=>(a.ord-b.ord)||String(a.nome).localeCompare(b.nome)).map(d=>[d.nome,d.preco,d.estoque,d.ativo,d.subs||[],d.pend||0,d.ord]);
+  if(Object.keys(s.produtos).length)PRODUTOS=Object.values(s.produtos).sort((a,b)=>(a.ord-b.ord)||String(a.nome).localeCompare(b.nome)).map(d=>[d.nome,d.preco,d.estoque,d.ativo,d.subs||[],d.pend||0,d.ord,d.custo||0]);
   const h=Object.values(s.vendas).sort((a,b)=>(a.ts||0)-(b.ts||0));
   GASTOS=Object.values(s.gastos).sort((a,b)=>a.ts-b.ts);
   const ps={};
-  PESSOAS=Object.entries(s.pessoas).sort(([a],[b])=>a.localeCompare(b)).map(([id,d])=>{const o={nome:d.nome,compras:[],pagos:[]};ps[id]=o;return o});
-  Object.values(s.fiado).forEach(f=>{const o=ps[f.p];if(!o)return;if(f.t==="c")o.compras.push({ts:f.ts,desc:f.desc,total:f.total});else o.pagos.push({ts:f.ts,valor:f.valor})});
+  PESSOAS=Object.entries(s.pessoas).sort(([a],[b])=>a.localeCompare(b)).map(([id,d])=>{const o={nome:d.nome,compras:[],pagos:[],info:d.info};ps[id]=o;return o});
+  Object.values(s.fiado).forEach(f=>{const o=ps[f.p];if(!o)return;if(f.t==="c")o.compras.push({ts:f.ts,desc:f.desc,total:f.total});else o.pagos.push({ts:f.ts,valor:f.valor,forma:f.forma,caixa:f.caixa})});
   PESSOAS.forEach(o=>{o.compras.sort((a,b)=>a.ts-b.ts);o.pagos.sort((a,b)=>a.ts-b.ts)});
   CONTAS=Object.values(s.contas);
   PAGAS=Object.values(s.pagas).sort((a,b)=>a.ts-b.ts);
   if(s.maq.u)MAQ=s.maq.u;
   mesas=Object.values(s.mesas);
+  CAIXA=Object.values(s.caixa).sort((a,b)=>a.ts-b.ts);CONTAGENS=Object.values(s.contagens).sort((a,b)=>a.ts-b.ts);DESP=Object.values(s.desperdicios).sort((a,b)=>a.ts-b.ts);
   gravaLocal("mm_prod",PRODUTOS);gravaLocal("mm_vendas",h);gravaLocal("mm_gastos",GASTOS);gravaLocal("mm_pessoas",PESSOAS);
   gravaLocal("mm_contas",CONTAS);gravaLocal("mm_pagas",PAGAS);gravaLocal("mm_maq",MAQ);gravaLocal("mm_mesas",mesas);
+  gravaLocal("mm_caixa",CAIXA);gravaLocal("mm_contagens",CONTAGENS);gravaLocal("mm_desp",DESP);
 }
 function aplica(store,regs){regs.forEach(x=>{if(x.dados===null)delete store[x.col][x.id];else store[x.col][x.id]=x.dados})}
 function diff(a,b){ // o que mudou para ir do estado a até o estado b
@@ -1123,7 +1396,7 @@ async function pulsar(){ // pergunta "tem novidade?" sem pesar o servidor
 async function iniciarSync(){
   if(sync.ligado||sync.perguntando||sync.adiou)return;
   const m=carregar("mm_sync",null);
-  if(m&&m.base){sync.base=m.base;sync.desde=m.desde||0;sync.ligado=true;await sincronizar();return}
+  if(m&&m.base){COLS.forEach(c=>{if(!m.base[c])m.base[c]={}});sync.base=m.base;sync.desde=m.desde||0;sync.ligado=true;await sincronizar();return}
   sync.perguntando=true;
   try{
     mostraSinc("sync");
@@ -1156,6 +1429,60 @@ salvarHist=h=>{_salvarHist(h);agendar(500)};
 $("sinc").onclick=()=>{sync.adiou=false;if(sync.ligado&&sync.base)sincronizar();else iniciarSync()};
 setInterval(pulsar,15000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)pulsar()});
+
+/* Versões e novidades */
+const APP_VERSAO="__APP_VERSAO__"; // o servidor troca este texto pela versão atual ao entregar a página
+const cmpVer=(a,b)=>{const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
+const emDev=APP_VERSAO.startsWith("__");
+let appNova=null,novidadesVistas=false;
+$("hver").textContent=emDev?"":"Versão "+APP_VERSAO;
+function mostraAtualizacao(v){
+  if(emDev||!v||cmpVer(v,APP_VERSAO)<=0||appNova===v)return;
+  appNova=v;
+  $("avisotxt").textContent=`Nova versão disponível: ${v}`;$("avisoapp").hidden=false;
+  $("menuBtn").classList.add("novaver");
+  $("menuatualiza").hidden=false;$("menuatualiza").textContent=`Atualizar para a versão ${v}`;
+}
+async function verificarAtualizacao(){
+  if(emDev||document.hidden)return;
+  try{const r=await fetch("/api/app",{cache:"no-store"});if(r.ok){const d=await r.json();gravaLocal("mm_changelog",d);mostraAtualizacao(d.versao)}}catch(e){}
+}
+async function atualizarApp(){
+  $("avisotxt").textContent="Atualizando...";
+  try{if(sync.ligado&&sync.base)await sincronizar()}catch(e){}   // envia o que ainda não foi enviado
+  try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}catch(e){}
+  try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}
+  location.reload();
+}
+$("atualizarapp").onclick=atualizarApp;$("menuatualiza").onclick=atualizarApp;
+async function mostraNovidadesSeNovas(){ // depois de atualizar, mostra o que mudou (uma vez)
+  if(novidadesVistas||emDev)return;novidadesVistas=true;
+  const vista=localStorage.getItem("mm_ultima_versao");
+  if(!vista){localStorage.setItem("mm_ultima_versao",APP_VERSAO);return}
+  if(vista===APP_VERSAO)return;
+  let d=carregar("mm_changelog",null);
+  try{const r=await fetch("/api/app",{cache:"no-store"});if(r.ok)d=await r.json()}catch(e){}
+  const novas=((d&&d.notas)||[]).filter(n=>cmpVer(n.versao,vista)>0&&cmpVer(n.versao,APP_VERSAO)<=0);
+  localStorage.setItem("mm_ultima_versao",APP_VERSAO);
+  if(!novas.length||sync.perguntando)return;
+  escolha(`Atualizado para a versão ${APP_VERSAO}`,novas.map(n=>`Versão ${n.versao} - ${n.titulo}\n`+n.itens.map(i=>"• "+i).join("\n")).join("\n\n"),[{t:"Entendi",f:()=>{}}]);
+}
+async function renderNovidades(){
+  const v=$("v-novidades");v.innerHTML='<div class="vazio">Carregando...</div>';
+  let d=carregar("mm_changelog",null);
+  try{const r=await fetch("/api/app",{cache:"no-store"});if(r.ok){d=await r.json();gravaLocal("mm_changelog",d)}}catch(e){}
+  if(!d||!d.notas||!d.notas.length){v.innerHTML='<div class="vazio">Não consegui carregar as novidades.</div>';return}
+  const dBr=s=>{const [a,m,x]=s.split("-");return `${x}/${m}/${a}`};
+  v.innerHTML=(appNova?`<div class="aviso" style="margin-bottom:10px"><b>Nova versão disponível: ${esc(appNova)}</b><div class="reg" style="margin:2px 0 8px">Você está na versão ${esc(APP_VERSAO)}.</div><button class="go" id="nvatualiza">Atualizar agora</button></div>`:"")+
+    d.notas.map(n=>{
+      const atual=n.versao===APP_VERSAO,nova=!emDev&&cmpVer(n.versao,APP_VERSAO)>0;
+      return `<div class="conta${atual?" ok":""}"><div class="ch"><b>Versão ${esc(n.versao)} ${atual?'<em class="tag empresa">Você está aqui</em>':nova?'<em class="tag nova">Nova</em>':""}</b><span>${n.data?dBr(n.data):""}</span></div><div class="cs"><b style="color:var(--text)">${esc(n.titulo)}</b><ul>${n.itens.map(i=>`<li>${esc(i)}</li>`).join("")}</ul></div></div>`;
+    }).join("");
+  if($("nvatualiza"))$("nvatualiza").onclick=atualizarApp;
+  if(!emDev)localStorage.setItem("mm_ultima_versao",APP_VERSAO);
+}
+verificarAtualizacao();setInterval(verificarAtualizacao,60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)verificarAtualizacao()});
 
 /* Instalar como aplicativo (PWA) */
 let promptInstalar=null;

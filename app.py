@@ -23,7 +23,7 @@ import threading
 import time
 from functools import wraps
 
-from flask import Flask, g, jsonify, request, send_from_directory
+from flask import Flask, Response, g, jsonify, request, send_from_directory
 
 URL_BANCO = os.getenv("DATABASE_URL", "sqlite:///dados.db")
 USA_PG = URL_BANCO.startswith(("postgres://", "postgresql://"))
@@ -44,6 +44,19 @@ _trava = threading.Lock()
 # Cache curto das sessões (evita consultar o banco a cada pedido).
 _cache_sessoes = {}
 CACHE_S, RENOVA_S = 300, 600
+
+
+def ler_notas():
+    """Lê o changelog.json. A primeira nota é a versão atual do app."""
+    try:
+        with open(os.path.join(PASTA, "changelog.json"), encoding="utf-8") as f:
+            return json.load(f).get("notas") or []
+    except (OSError, ValueError):
+        return []
+
+
+NOTAS = ler_notas()  # a hospedagem reinicia a cada atualização, então isto é lido de novo
+APP_VERSAO = NOTAS[0]["versao"] if NOTAS else "0.0.0"
 
 
 # ---------------------------------------------------------------- banco de dados
@@ -263,7 +276,15 @@ def cabecalhos(resp):
 # ---------------------------------------------------------------- rotas
 @app.get("/")
 def pagina_inicial():
-    return send_from_directory(app.static_folder, "index.html")
+    # Escreve a versão atual dentro da página. Depois o app compara com a do servidor.
+    with open(os.path.join(app.static_folder, "index.html"), encoding="utf-8") as f:
+        html = f.read().replace("__APP_VERSAO__", APP_VERSAO)
+    return Response(html, mimetype="text/html")
+
+
+@app.get("/api/app")
+def info_app():
+    return jsonify(versao=APP_VERSAO, notas=NOTAS)
 
 
 @app.get("/api/saude")
@@ -363,7 +384,8 @@ def trocar_senha():
 # ---------------------------------------------------------------- sincronização dos dados
 # Cada coleção do app (produtos, vendas, gastos...) vira "registros" com um id.
 # O aparelho envia só o que mudou; o servidor junta com o que já tem e devolve as novidades.
-COLECOES = {"produtos", "vendas", "gastos", "pessoas", "fiado", "contas", "pagas", "maq", "mesas"}
+COLECOES = {"produtos", "vendas", "gastos", "pessoas", "fiado", "contas", "pagas", "maq", "mesas",
+             "caixa", "contagens", "desperdicios"}
 
 
 def nova_versao():
@@ -433,7 +455,7 @@ def mesclar(col, atual, base, novo):
 @app.get("/api/versao")
 @exige_login
 def versao():
-    return jsonify(versao=VERSAO)
+    return jsonify(versao=VERSAO, app=APP_VERSAO)
 
 
 @app.post("/api/sync")

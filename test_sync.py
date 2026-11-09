@@ -133,3 +133,59 @@ class TesteApp(unittest.TestCase):
         self.assertIn("javascript", sw.mimetype)
         self.assertEqual(sw.headers["Cache-Control"], "no-store")
         self.assertIn(b'rel="manifest"', c.get("/").data)
+
+
+class TesteVersao(unittest.TestCase):
+    """Versão do app e lista de novidades."""
+
+    def test_versao_vem_do_changelog_e_entra_na_pagina(self):
+        import json
+        c = servidor.app.test_client()
+        with open(os.path.join(servidor.PASTA, "changelog.json"), encoding="utf-8") as f:
+            notas = json.load(f)["notas"]
+        info = c.get("/api/app").get_json()  # público: funciona antes do login
+        self.assertEqual(info["versao"], notas[0]["versao"])
+        self.assertEqual(len(info["notas"]), len(notas))
+        pagina = c.get("/").data.decode("utf-8")
+        self.assertIn(f'const APP_VERSAO="{notas[0]["versao"]}"', pagina)
+        self.assertNotIn("__APP_VERSAO__\"; //", pagina.replace('"__APP_VERSAO__"', "").split("const APP_VERSAO")[0])
+
+    def test_changelog_bem_formado(self):
+        import json
+        with open(os.path.join(servidor.PASTA, "changelog.json"), encoding="utf-8") as f:
+            notas = json.load(f)["notas"]
+        vistos = set()
+        for n in notas:
+            self.assertRegex(n["versao"], r"^\d+\.\d+\.\d+$")
+            self.assertNotIn(n["versao"], vistos)
+            vistos.add(n["versao"])
+            self.assertTrue(n["titulo"] and n["itens"])
+        ordem = [tuple(map(int, n["versao"].split("."))) for n in notas]
+        self.assertEqual(ordem, sorted(ordem, reverse=True))  # a mais nova fica no topo
+
+    def test_versao_do_app_vai_junto_do_aviso_de_dados(self):
+        a = logar()
+        self.assertEqual(a.get("/api/versao").get_json()["app"], servidor.APP_VERSAO)
+
+
+class TesteNovasColecoes(unittest.TestCase):
+    def setUp(self):
+        with servidor.app.app_context():
+            servidor.executa("DELETE FROM registros")
+            servidor.executa("DELETE FROM tentativas")
+            servidor.cfg_set("senha_hash", servidor.hash_senha("*********"))  # outros testes trocam a senha
+
+    def test_caixa_contagens_e_desperdicios_sincronizam(self):
+        a, b = logar(), logar("3.3.3.3")
+        enviar(a, [reg("caixa", "m1", {"id": "m1", "ts": 1, "tipo": "inicial", "valor": 10000}),
+                   reg("contagens", "c1", {"id": "c1", "ts": 2, "total": 10000, "qtds": {"5000": 2}}),
+                   reg("desperdicios", "w1", {"id": "w1", "ts": 3, "valor": 250, "qtd": 1})])
+        r = enviar(b, [])
+        self.assertEqual(dado(r, "caixa", "m1")["valor"], 10000)
+        self.assertEqual(dado(r, "contagens", "c1")["qtds"], {"5000": 2})
+        self.assertEqual(dado(r, "desperdicios", "w1")["valor"], 250)
+
+    def test_produto_guarda_custo(self):
+        a = logar()
+        r = enviar(a, [reg("produtos", "p-fritos", {**produto(10), "nome": "Fritos", "custo": 200})])
+        self.assertEqual(dado(r, "produtos", "p-fritos")["custo"], 200)

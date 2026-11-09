@@ -1,0 +1,99 @@
+{
+  "notas": [
+    {
+      "versao": "3.0.0",
+      "data": "2026-11-07",
+      "titulo": "Caixa, custos e lucro",
+      "itens": [
+        "Fiados podem ser adicionados direto na conta da pessoa, com data e hora (para passar o caderno para o app). Eles vão para o Registro na data escolhida",
+        "Dá para editar a data de um fiado, e pagamentos de fiado agora têm data e forma de recebimento",
+        "Dados opcionais da pessoa no fiado: telefone, documento, e-mail, endereço e observações",
+        "Nova forma de pagamento: Consumo pessoal (desconta do estoque e não conta como venda)",
+        "Preço de custo em cada produto, com o lucro por unidade",
+        "Botão Desperdício no estoque: desconta do estoque e mostra quanto foi perdido (hoje, no mês e total)",
+        "O Registro mostra o lucro de cada venda e o lucro do dia, comparado ao custo",
+        "Nova tela Caixa: saldo inicial, entradas e saídas, venda em dinheiro entra sozinha já com o troco descontado, registro próprio e contagem de notas e moedas em reais",
+        "O menu mostra o lucro de hoje, o dinheiro no caixa e o desperdício do dia"
+      ]
+    },
+    {
+      "versao": "2.3.0",
+      "data": "2026-11-07",
+      "titulo": "Novidades e aviso de atualização",
+      "itens": [
+        "Quando sai uma versão nova, o app avisa e tem o botão Atualizar agora",
+        "Nova tela Novidades no menu, com a lista do que mudou em cada versão",
+        "A versão atual aparece no cabeçalho do menu"
+      ]
+    },
+    {
+      "versao": "2.2.0",
+      "data": "2026-11-07",
+      "titulo": "Aplicativo instalável",
+      "itens": [
+        "O app pode ser instalado no celular, com ícone próprio e tela cheia",
+        "Botão Instalar o aplicativo no menu (Android) e dica de instalação para iPhone"
+      ]
+    },
+    {
+      "versao": "2.1.0",
+      "data": "2026-11-07",
+      "titulo": "Dados compartilhados entre aparelhos",
+      "itens": [
+        "Vendas, estoque, fiados, gastos, contas, maquininhas e pedidos guardados aparecem em todos os aparelhos",
+        "Vendas ao mesmo tempo em aparelhos diferentes somam certo no estoque",
+        "Sem internet o app continua funcionando e envia tudo quando a conexão volta",
+        "Indicador de sincronização na barra do topo"
+      ]
+    },
+    {
+      "versao": "2.0.0",
+      "data": "2026-11-03",
+      "titulo": "Servidor e login",
+      "itens": [
+        "Login com senha e opção Manter login neste aparelho",
+        "Tela Dispositivos: ver quem está conectado, desconectar aparelhos e trocar a senha",
+        "Botão Mostrar para ver a senha enquanto digita"
+      ]
+    },
+    {
+      "versao": "1.3.0",
+      "titulo": "Visual novo, subdivisões e backup",
+      "itens": [
+        "Novo visual com sol e borboletas e menu de boas-vindas",
+        "Subdivisões do estoque (por exemplo, Lata: Coca, Pepsi, Guaraná) com aviso para distribuir as vendas",
+        "Backup completo em arquivo TXT, com opção de restaurar"
+      ]
+    },
+    {
+      "versao": "1.2.0",
+      "titulo": "Gastos, contas e pesquisa",
+      "itens": [
+        "Aba Gastos com valor, local, data e hora, separados em empresa e pessoal",
+        "Contas mensais, semanais ou diárias, que ficam vermelhas até serem pagas",
+        "Pesquisa e ordenação em todos os registros (mais recente, menor preço, A-Z e mais)",
+        "Pesquisa de produtos no catálogo e de pessoas no fiado"
+      ]
+    },
+    {
+      "versao": "1.1.0",
+      "titulo": "Maquininhas, mesas e ajustes do caixa",
+      "itens": [
+        "Maquininhas com taxa de débito, crédito e taxa adicional, e conta que recebe",
+        "Registro mostra o valor líquido de cada venda e o total do dia com as taxas",
+        "Pedidos guardados (Mesa 1, Mesa 2...) para atender vários clientes ao mesmo tempo",
+        "Campo de adicional com valor manual, botão para retirar item e Retirar tudo",
+        "Remover vendas e itens do fiado com confirmação"
+      ]
+    },
+    {
+      "versao": "1.0.0",
+      "titulo": "Primeira versão do caixa",
+      "itens": [
+        "Catálogo de produtos com soma do pedido e cálculo de troco",
+        "Formas de pagamento: dinheiro, Pix, cartão e fiado",
+        "Estoque, registro de vendas e controle de fiados"
+      ]
+    }
+  ]
+}
