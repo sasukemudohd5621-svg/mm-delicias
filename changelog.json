@@ -1,6 +1,23 @@
 {
   "notas": [
     {
+      "versao": "3.2.0",
+      "data": "2026-11-10",
+      "titulo": "Fiado no cartão com taxa, abrir e finalizar o dia no caixa e relatórios",
+      "itens": [
+        "Fiados: o pagamento agora pode ser Cartão Débito ou Cartão Crédito. A taxa da maquininha em uso é descontada e o Registro mostra o valor líquido",
+        "Caixa: novo quadro Hoje, que mostra a hora, o valor e as notas e moedas com que o dia começou, e a conta do dia (início + entradas − saídas)",
+        "Caixa: botão Abrir o dia com esta contagem, que guarda as notas e moedas do início",
+        "Caixa: botão Finalizar o dia, com a tela Antes e depois: quanto deveria ter, quanto foi contado, se sobrou ou faltou e cada nota e moeda no início e no fim",
+        "Caixa: Acertar o caixa para o valor contado no fim do dia, e lista dos dias anteriores com o resultado de cada um",
+        "Registro: novo botão Relatórios, com relatório do dia, da semana e do mês: vendas, formas de pagamento, taxas, lucro, fiado, gastos, produtos mais vendidos e dia a dia",
+        "Relatórios podem ser baixados em TXT ou compartilhados (WhatsApp)",
+        "Corrigido: se os dois celulares tocavam em Abrir o dia antes de sincronizar, o dinheiro do caixa era somado duas vezes. Agora vale a última abertura",
+        "Caixa: fechando de madrugada (antes das 5h), o fechamento vai para o dia anterior; se entrar dinheiro depois de finalizar, o app avisa",
+        "Tutorial atualizado com o caixa e os relatórios"
+      ]
+    },
+    {
       "versao": "3.1.0",
       "data": "2026-11-09",
       "titulo": "Correções importantes, tutorial, fiado conta quando é pago e custo por subdivisão",

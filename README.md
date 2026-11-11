@@ -110,6 +110,9 @@ apagam dados). Os de navegador precisam do Playwright (`pip install playwright` 
 - `python testes/sem_internet.py http://localhost:5000`: abrir sem internet e com o servidor dormindo
 - `python testes/exploracao.py http://localhost:5000`: renomear/apagar pessoa, contas, backup, avisos, tutorial
 - `python testes/fiados.py http://localhost:5000`: bateria de fiados, com um e com dois aparelhos
+- `python testes/caixa_relatorios.py http://localhost:5000`: fiado pago no cartão, abrir e finalizar o dia no caixa, relatórios
+- `python testes/caixa_casos.py http://localhost:5000`: dois aparelhos abrindo o dia juntos, reabrir, venda depois de finalizar, fechar de madrugada
+- `python testes/simulacao.py http://localhost:5000 [semente]`: 12 dias de uso com dois aparelhos, conferindo caixa e relatórios
 
 ## 2. Colocar na internet (Render + Neon + GitHub)
 
