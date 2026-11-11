@@ -1,6 +1,20 @@
 {
   "notas": [
     {
+      "versao": "3.2.1",
+      "data": "2026-11-10",
+      "titulo": "Relatórios de gastos e de fiados",
+      "itens": [
+        "Gastos: novo botão Relatórios, com dia, semana e mês: total, empresa e pessoal, contas pagas, média por dia, comparação com o período anterior, onde mais gastou e a lista dos gastos",
+        "Fiados: novo botão Relatórios: vendido fiado e recebido no período (com forma de pagamento e taxas), movimento por pessoa, total em aberto, quem deve e créditos",
+        "Os dois podem ser baixados em TXT ou compartilhados (WhatsApp)",
+        "Corrigido: quando os dois celulares cadastravam um produto novo ao mesmo tempo, a ordem da lista mudava e vendas, mesas guardadas e o pedido em andamento podiam apontar para o produto errado (por exemplo, apagar uma venda devolvia o estoque para outro produto). Agora os itens são guardados pelo nome do produto",
+        "Corrigido: se um celular desfazia o pagamento de uma conta enquanto o outro editava o mesmo gasto sem internet, o gasto ficava preso a um pagamento que não existia. Agora ele vira um gasto comum e a conta volta a ficar em aberto",
+        "Corrigido: a mesma conta paga nos dois celulares (quase ao mesmo tempo ou um sem internet) ficava paga duas vezes. Agora fica um pagamento, o outro valor continua nos Gastos marcado e o app avisa",
+        "Tutorial atualizado"
+      ]
+    },
+    {
       "versao": "3.2.0",
       "data": "2026-11-10",
       "titulo": "Fiado no cartão com taxa, abrir e finalizar o dia no caixa e relatórios",
