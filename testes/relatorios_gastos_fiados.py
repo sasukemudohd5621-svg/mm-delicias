@@ -22,7 +22,7 @@ with sync_playwright() as p:
     A = entrar(b, "Dono"); J = A.evaluate
     J("""salvarHist([]);CAIXA=[];guardar('mm_caixa',CAIXA);CONTAS=[];guardar('mm_contas',CONTAS);PAGAS=[];guardar('mm_pagas',PAGAS);
        MAQ={ativa:0,lista:[{nome:'Ton',conta:'',deb:2,cred:4,extra:0}]};guardar('mm_maq',MAQ);
-       const d0=new Date(),k=n=>{const x=new Date(d0);x.setDate(x.getDate()-n);return chaveDia(x)},t=(n,h)=>{const x=new Date(d0);x.setDate(x.getDate()-n);x.setHours(h,0,0,0);return Math.min(x.getTime(),Date.now()-n*1000-1)};
+       const d0=new Date(),k=n=>{const x=new Date(d0);x.setDate(x.getDate()-n);return chaveDia(x)},t=(n,h)=>{const x=new Date(d0);x.setDate(x.getDate()-n);x.setHours(0,h,0,0);return x.getTime()}; // minutos depois da meia-noite: funciona a qualquer hora
        window.k=k;window.t=t;
        GASTOS=[{ts:t(0,8),dia:k(0),valor:12900,local:'Mercado',tipo:'empresa'},{ts:t(0,9),dia:k(0),valor:3000,local:'mercado ',tipo:'empresa'},
                {ts:t(0,10),dia:k(0),valor:2000,local:'Farmácia',tipo:'pessoal'},{ts:t(0,11),dia:k(0),valor:500,local:'Gás'},
@@ -69,10 +69,10 @@ with sync_playwright() as p:
     r40 = J("relatorioFiados('dia',k(40))"); assert r40["vendido"] == 4000 and r40["recebido"] == 700
     ok("relatório de fiados: vendido, recebido por forma (taxa do cartão), em aberto, quem deve, créditos e por pessoa")
     J("ir('fiados')"); A.click("#frel"); t = A.inner_text("#v-fiados")
-    for frag in ("Relatório de fiados", "No período", "Recebido em", "Cartão Crédito", "Movimento por pessoa", "Quem deve hoje", "Celio", "R$ 70,00"):
+    for frag in ("Relatório do crediário", "No período", "Recebido em", "Cartão Crédito", "Movimento por pessoa", "Quem deve hoje", "Celio", "R$ 70,00"):
         assert frag in t, (frag, t)
     A.click("[data-rt=dia]"); A.click("#rant"); t = A.inner_text("#v-fiados")
-    assert "Nenhum fiado" in t and "Quem deve hoje" in t
+    assert "Nada vendido ou recebido no crediário" in t and "Quem deve hoje" in t
     with A.expect_download() as dl: A.click("#rbaixa")
     txt = open(dl.value.path(), encoding="utf-8").read()
     assert dl.value.suggested_filename.startswith("fiados-dia-") and "QUEM DEVE HOJE" in txt and "Celio | R$ 40,00" in txt, txt
@@ -81,7 +81,7 @@ with sync_playwright() as p:
     # sincronização com a tela de relatório aberta não quebra
     B = entrar(b, "Funcionaria"); sync(A, B)
     A.click("#frel"); B.evaluate("criaFiado(PESSOAS.find(p=>p.nome==='Ana'),'novo',1500,chaveDia(new Date()),'')"); sync(B, A)
-    J("refrescaTela()"); assert "Relatório de fiados" in A.inner_text("#v-fiados") and J("relatorioFiados('mes',k(0)).vendido") >= 8500
+    J("refrescaTela()"); assert "Relatório do crediário" in A.inner_text("#v-fiados") and J("relatorioFiados('mes',k(0)).vendido") >= 8500
     J("ir('registro')"); A.click("#rrel"); assert "Total vendido" in A.inner_text("#v-registro"); J("refrescaTela()"); assert "Total vendido" in A.inner_text("#v-registro")
     ok("com o relatório aberto, a sincronização atualiza a tela; relatório de vendas continua funcionando")
     assert not A.erros and not B.erros, (A.erros, B.erros)

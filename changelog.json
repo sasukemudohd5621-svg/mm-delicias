@@ -1,6 +1,15 @@
 {
   "notas": [
     {
+      "versao": "3.2.2",
+      "data": "2026-11-11",
+      "titulo": "Fiado agora se chama Crediário",
+      "itens": [
+        "Em todo o app, Fiado passou a se chamar Crediário: no menu, na forma de pagamento, no Registro, nos relatórios, no caixa, no backup e no tutorial",
+        "Nada muda nos dados: as contas, compras e pagamentos de antes continuam iguais e aparecem com o nome novo"
+      ]
+    },
+    {
       "versao": "3.2.1",
       "data": "2026-11-10",
       "titulo": "Relatórios de gastos e de fiados",

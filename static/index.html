@@ -314,6 +314,7 @@ let PRODUTOS=carregar("mm_prod",null)||BASE.map(([n,p])=>[n,p,0,1]); // [nome, p
 let PESSOAS=carregar("mm_pessoas",[]); // [{nome, compras:[], pagos:[]}]
 let MAQ=carregar("mm_maq",null)||{ativa:0,lista:[{nome:"Maquininha 1",conta:"",deb:0,cred:0},{nome:"Maquininha 2",conta:"",deb:0,cred:0}]};
 const METODOS=["Dinheiro","Pix","Cartão Débito","Cartão Crédito","Fiado","Consumo pessoal"];
+const vis=t=>String(t==null?"":t).replace(/^Fiado$/,"Crediário").replace(/Fiado - /g,"Crediário - "); // nos dados continua "Fiado"; na tela aparece "Crediário"
 const $=id=>document.getElementById(id);
 let cart={},metodo=null,recebido="",fim=null,pessoa=null,aberta=null,confirma=null,extras=[];
 let abertaK=null,pessoaK=null; // identificador da pessoa aberta e da escolhida no fiado: a posição na lista muda quando sincroniza
@@ -345,8 +346,8 @@ function chaveDia(d){return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getD
 function renderHoje(){
   const r=lucroDia(chaveDia(new Date())),partes=[];
   partes.push(r.n?`Hoje: ${r.n} venda${r.n>1?"s":""}, ${fmt(r.bt-r.rec)}`:"Nenhuma venda hoje");
-  if(r.rec)partes.push(`${fmt(r.rec)} de fiado recebido`);
-  if(r.fi)partes.push(`${fmt(r.fi)} em fiado a receber`);
+  if(r.rec)partes.push(`${fmt(r.rec)} de crediário recebido`);
+  if(r.fi)partes.push(`${fmt(r.fi)} em crediário a receber`);
   $("hoje").textContent=partes.join(" - ");
 }
 function renderGrid(){
@@ -383,8 +384,8 @@ function renderPanel(){
   if(fim){
     $("pc").innerHTML=`<div class="done"><div class="l">Venda registrada</div><div class="v">${fmt(fim.total)}</div>
       ${fim.troco>0?`<p>Troco entregue: <b>${fmt(fim.troco)}</b></p>`:""}
-      ${fim.fiado?`<p>Fiado: o valor só entra no total e no lucro quando for pago.</p>`:fim.consumo?`<p>Consumo pessoal: custo de <b>${fmt(fim.custo)}</b></p>`:fim.custo>0?`<p>Lucro desta venda: <b style="color:${fim.lucro<0?"var(--bad)":"var(--ok)"}">${fmt(fim.lucro)}</b> (custo ${fmt(fim.custo)})</p>`:""}
-      <div class="rec">${fim.linha}</div>
+      ${fim.fiado?`<p>Crediário: o valor só entra no total e no lucro quando for pago.</p>`:fim.consumo?`<p>Consumo pessoal: custo de <b>${fmt(fim.custo)}</b></p>`:fim.custo>0?`<p>Lucro desta venda: <b style="color:${fim.lucro<0?"var(--bad)":"var(--ok)"}">${fmt(fim.lucro)}</b> (custo ${fmt(fim.custo)})</p>`:""}
+      <div class="rec">${vis(fim.linha)}</div>
       <button class="go fin" id="nova">Nova venda</button></div>`;
     $("nova").onclick=()=>{fechar()};
     return;
@@ -397,7 +398,7 @@ function renderPanel(){
     <div class="card">${linhas}</div>
     <div class="total"><span>Total a pagar</span><b>${fmt(total())}</b></div>
     <h3>Forma de pagamento</h3>
-    <div class="chips">${METODOS.map(m=>`<button class="chip${metodo===m?" on":""}" data-met="${m}">${m}</button>`).join("")}</div>
+    <div class="chips">${METODOS.map(m=>`<button class="chip${metodo===m?" on":""}" data-met="${m}">${vis(m)}</button>`).join("")}</div>
     <div id="dinheiro"></div>
     <button class="go fin" id="fin" disabled>Finalizar venda</button>`;
   $("voltar").onclick=fechar;
@@ -461,8 +462,8 @@ function finalizar(){
 const norm=t=>String(t).toLowerCase().normalize("NFD").replace(/\p{M}/gu,"");
 let buscaF="";
 function escolherPessoa(box){
-  if(!PESSOAS.length){box.innerHTML=`<h3>De quem é o fiado?</h3><div class="vazio">Nenhuma pessoa cadastrada. Cadastre na aba Fiados.</div>`;atualizar();return}
-  box.innerHTML=`<h3>De quem é o fiado?</h3><input class="busca" id="fbp" type="search" placeholder="Pesquisar pelo nome" autocomplete="off" value="${esc(buscaF)}"><div class="chips" id="fpl"></div>`;
+  if(!PESSOAS.length){box.innerHTML=`<h3>Crediário de quem?</h3><div class="vazio">Nenhuma pessoa cadastrada. Cadastre na aba Crediário.</div>`;atualizar();return}
+  box.innerHTML=`<h3>Crediário de quem?</h3><input class="busca" id="fbp" type="search" placeholder="Pesquisar pelo nome" autocomplete="off" value="${esc(buscaF)}"><div class="chips" id="fpl"></div>`;
   const lista=()=>{
     const q=norm(buscaF);
     const r=PESSOAS.map((p,i)=>[p,i]).filter(([p,i])=>idP(p)===pessoaK||norm(p.nome).includes(q));
@@ -609,9 +610,9 @@ function renderEstoque(){
 /* Registro */
 let relat=null; // {tipo,ref} quando a tela de relatório está aberta
 const REL={ // cada tela que tem relatório: como calcular, mostrar, virar texto e voltar
-  vendas:{calc:(t,r)=>relatorio(t,r),txt:r=>textoRelatorio(r),volta:()=>renderRegistro(),tit:"Relatório",arq:"relatorio",nota:"Fiado só entra no total quando é recebido. Consumo pessoal não é venda. Gastos vêm da tela Gastos."},
+  vendas:{calc:(t,r)=>relatorio(t,r),txt:r=>textoRelatorio(r),volta:()=>renderRegistro(),tit:"Relatório",arq:"relatorio",nota:"Crediário só entra no total quando é recebido. Consumo pessoal não é venda. Gastos vêm da tela Gastos."},
   gastos:{calc:(t,r)=>relatorioGastos(t,r),txt:r=>textoRelGastos(r),volta:()=>renderGastos(),tit:"Relatório de gastos",arq:"gastos",nota:"Inclui as contas pagas, que também entram na lista de Gastos."},
-  fiados:{calc:(t,r)=>relatorioFiados(t,r),txt:r=>textoRelFiados(r),volta:()=>renderFiados(),tit:"Relatório de fiados",arq:"fiados",nota:"Vendido e recebido são do período escolhido. Em aberto e quem deve são de hoje."}
+  fiados:{calc:(t,r)=>relatorioFiados(t,r),txt:r=>textoRelFiados(r),volta:()=>renderFiados(),tit:"Relatório do crediário",arq:"fiados",nota:"Vendido e recebido são do período escolhido. Em aberto e quem deve são de hoje."}
 };
 const lR=(t,val,cor)=>`<div><span>${t}</span><b${cor?` style="color:var(--${cor})"`:""}>${val}</b></div>`;
 const fR=(t,val,cor)=>`<div class="fin2"><span>${t}</span><b${cor?` style="color:var(--${cor})"`:""}>${val}</b></div>`;
@@ -619,11 +620,11 @@ const diaCurto=k=>{const x=deChave(k);return SEMANA[x.getDay()].slice(0,3)+" "+d
 function corpoVendas(r){
   const c=r.c,l=lR,f2=fR,formas=Object.entries(r.formas).sort((a,b)=>b[1].total-a[1].total),maxP=r.produtos.length?r.produtos[0][1]:1;
   return r.vazio?`<div class="vazio">Nada registrado neste período.</div>`:`
-    <h3>Vendas</h3><div class="resumo">${l("Total vendido",fmt(c.bt))}${c.rec?l("Dentro disso, fiado recebido",fmt(c.rec)):""}${l("Taxas das maquininhas","−"+fmt(c.tx))}${f2("Líquido recebido",fmt(r.liquido))}${l("Vendas no balcão",r.nVendas)}${r.nVendas?l("Ticket médio",fmt(r.ticket)):""}</div>
+    <h3>Vendas</h3><div class="resumo">${l("Total vendido",fmt(c.bt))}${c.rec?l("Dentro disso, crediário recebido",fmt(c.rec)):""}${l("Taxas das maquininhas","−"+fmt(c.tx))}${f2("Líquido recebido",fmt(r.liquido))}${l("Vendas no balcão",r.nVendas)}${r.nVendas?l("Ticket médio",fmt(r.ticket)):""}</div>
     ${formas.length?`<h3>Por forma de pagamento</h3><div class="resumo">${formas.map(([m,x])=>l(`${esc(m)} <small style="color:var(--muted)">(${x.n})</small>`,fmt(x.total)+(x.taxa?` <small style="color:var(--muted)">−${fmt(x.taxa)}</small>`:""))).join("")}</div>`:""}
     <h3>Lucro</h3><div class="resumo">${l("Custo dos produtos vendidos","−"+fmt(c.cu))}${l("Lucro das vendas",fmt(c.lv))}${c.cons?l("Consumo pessoal (custo)","−"+fmt(c.cons)):""}${r.dp?l("Desperdício (custo)","−"+fmt(r.dp)):""}${f2("Lucro",fmt(r.lucro),r.lucro<0?"bad":"ok")}</div>
     ${c.sem?`<div class="reg">${c.sem} venda${c.sem>1?"s":""} sem custo registrado fica${c.sem>1?"m":""} fora do lucro.</div>`:""}
-    <h3>Fiado</h3><div class="resumo">${l("Vendido fiado (a receber)",fmt(c.fi))}${l("Recebido de fiado",fmt(c.rec))}${l("Total em aberto hoje",fmt(r.abertoFiado))}</div>
+    <h3>Crediário</h3><div class="resumo">${l("Vendido no crediário (a receber)",fmt(c.fi))}${l("Recebido do crediário",fmt(c.rec))}${l("Total em aberto hoje",fmt(r.abertoFiado))}</div>
     <h3>Gastos</h3><div class="resumo">${l("Da empresa",fmt(r.gastos.empresa))}${l("Pessoais",fmt(r.gastos.pessoal))}${r.gastos.outros?l("Sem tipo",fmt(r.gastos.outros)):""}${l("<b>Total de gastos</b>",fmt(r.gastos.total))}${f2("Sobra (líquido − gastos da empresa)",fmt(r.sobra),r.sobra<0?"bad":"ok")}</div>
     ${r.produtos.length?`<h3>Produtos mais vendidos</h3><div class="card" style="padding:4px 14px">${r.produtos.slice(0,10).map(([n,q])=>`<div class="pbar"><span>${esc(n)}</span><b>${q}</b><i style="width:${Math.max(4,Math.round(q/maxP*100))}%"></i></div>`).join("")}</div>`:""}
     ${relat.tipo!=="dia"&&r.porDia.length?`<h3>Dia a dia</h3><div class="card" style="padding:0 14px">${r.porDia.map(d=>{const x=deChave(d.dia);return `<div class="rg"><span>${SEMANA[x.getDay()].slice(0,3)} ${dm(x)}<small>Líquido ${fmt(d.liquido)}${d.gastos?` - gastos ${fmt(d.gastos)}`:""}</small></span><span class="vl"><b>${fmt(d.vendido)}</b><small class="liq" style="color:var(--${d.lucro<0?"bad":"ok"})">Lucro ${fmt(d.lucro)}</small></span><button class="rm" data-rd="${d.dia}" style="color:var(--green)">Ver</button></div>`}).join("")}</div>`:""}
@@ -645,8 +646,8 @@ function corpoGastos(r){
 function corpoFiados(r){
   const formas=Object.entries(r.formas).sort((a,b)=>b[1].total-a[1].total);
   const deve=x=>x.deve>0?`<b style="color:var(--bad)">deve ${fmt(x.deve)}</b>`:x.deve<0?`<b style="color:var(--ok)">crédito ${fmt(-x.deve)}</b>`:`<b style="color:var(--ok)">em dia</b>`;
-  return `${r.vazio?`<div class="vazio">Nenhum fiado vendido ou recebido neste período.</div>`:`
-    <h3>No período</h3><div class="resumo">${lR("Vendido fiado",fmt(r.vendido))}${lR("Recebido",fmt(r.recebido))}${r.taxas?lR("Taxas das maquininhas","−"+fmt(r.taxas)):""}${fR("Líquido recebido",fmt(r.liquido))}
+  return `${r.vazio?`<div class="vazio">Nada vendido ou recebido no crediário neste período.</div>`:`
+    <h3>No período</h3><div class="resumo">${lR("Vendido no crediário",fmt(r.vendido))}${lR("Recebido",fmt(r.recebido))}${r.taxas?lR("Taxas das maquininhas","−"+fmt(r.taxas)):""}${fR("Líquido recebido",fmt(r.liquido))}
       ${lR("Diferença (vendido − recebido)",(r.vendido-r.recebido>0?"+":r.vendido-r.recebido<0?"−":"")+fmt(Math.abs(r.vendido-r.recebido)),r.vendido>r.recebido?"bad":"ok")}</div>
     ${formas.length?`<h3>Recebido em</h3><div class="resumo">${formas.map(([m,x])=>lR(`${esc(m)} <small style="color:var(--muted)">(${x.n})</small>`,fmt(x.total)+(x.taxa?` <small style="color:var(--muted)">−${fmt(x.taxa)}</small>`:""))).join("")}</div>`:""}
     ${r.pessoas.length?`<h3>Movimento por pessoa</h3><div class="card" style="padding:0 14px">${r.pessoas.map(x=>`<div class="rg"><span>${esc(x.nome)}<small>${x.comprou?"comprou "+fmt(x.comprou):""}${x.comprou&&x.pagou?" - ":""}${x.pagou?"pagou "+fmt(x.pagou):""}</small></span>${deve(x)}</div>`).join("")}</div>`:""}
@@ -684,29 +685,29 @@ function renderRegistro(){
   if(relat&&(relat.kind||"vendas")==="vendas"){telaRelatorio(v);return}
   v.innerHTML=`<div class="chips" style="margin-top:12px"><button class="chip on" id="rrel">Relatórios</button><button class="chip" id="rul">Apagar último registro</button><button class="chip" id="rtd">Apagar tudo</button></div>${barraFiltro("registro")}<div id="rlista"></div>`;
   $("rrel").onclick=()=>{relat={kind:"vendas",tipo:"dia",ref:chaveDia(new Date())};renderRegistro();window.scrollTo(0,0)};
-  $("rul").onclick=()=>{const u=lerHist().slice(-1)[0];if(!u)return;confirmar(`Apagar a última venda: ${u.desc||u.linha}, ${fmt(u.total)}? O estoque volta e, se foi fiado, sai da conta da pessoa.`,apagarUltimo)};
-  $("rtd").onclick=()=>{if(!lerHist().length)return;confirmar("Apagar TODAS as vendas do Registro, EM TODOS OS APARELHOS? Não dá para desfazer. Estoque e contas de fiado não mudam.",()=>{salvarHist([]);renderRegistro();renderHoje()})};
+  $("rul").onclick=()=>{const u=lerHist().slice(-1)[0];if(!u)return;confirmar(`Apagar a última venda: ${vis(u.desc||u.linha)}, ${fmt(u.total)}? O estoque volta e, se foi no crediário, sai da conta da pessoa.`,apagarUltimo)};
+  $("rtd").onclick=()=>{if(!lerHist().length)return;confirmar("Apagar TODAS as vendas do Registro, EM TODOS OS APARELHOS? Não dá para desfazer. Estoque e contas do crediário não mudam.",()=>{salvarHist([]);renderRegistro();renderHoje()})};
   ligaFiltro("registro",listaRegistro);
   listaRegistro();
 }
 let regDias=7; // o Registro abre com os últimos 7 dias com vendas; o botão mostra mais
 function listaRegistro(){
   const todos=lerHist().map((x,i)=>({...x,_i:i})),box=$("rlista");
-  const h=filtra("registro",todos,x=>`${x.desc||x.linha} ${x.metodo} ${fmt(x.total)} ${x.maq||""}`,x=>x.total,x=>x.ts||0);
+  const h=filtra("registro",todos,x=>`${x.desc||x.linha} ${x.metodo} ${vis(x.metodo)} ${fmt(x.total)} ${x.maq||""}`,x=>x.total,x=>x.ts||0);
   if(!h.length){box.innerHTML=`<div class="vazio">${todos.length?"Nada encontrado.":"Nenhuma venda registrada ainda."}</div>`;return}
   const taxa=x=>x.maq?x.total-x.liquido:0,fiado=x=>/^Fiado/.test(x.metodo)?x.total:0;
   const linha=(x,data)=>{
     const dt=x.ts?new Date(x.ts):null;
     const cartao=x.maq?`<small>${esc(x.maq)}${x.conta?" ("+esc(x.conta)+")":""}, taxa ${pct(x.taxa)}%${x.extra?` (com ${pct(x.extra)}% adicional)`:""}: desconto de ${fmt(taxa(x))}</small>`:"";
     const liq=x.maq?`<small class="liq">Líquido ${fmt(x.liquido)}</small>`:"";
-    return `<div class="rg"><span>${dt?(data?dm(dt)+" ":"")+p2(dt.getHours())+":"+p2(dt.getMinutes())+" - ":""}${esc(x.desc||x.linha)}<small>${esc(x.metodo)}${x.ap?" - "+esc(x.ap):""}${x.consumo?" - não entra no total vendido":""}${ehFiado(x)?" - ainda não recebido, fora do total":""}${x.recebidoFiado?" - recebimento de fiado":""}${x.manual?" - lançado à mão":""}</small>${cartao}</span><span class="vl"><b>${fmt(x.total)}</b>${liq}${x.custo>0&&!x.consumo&&!ehFiado(x)?`<small class="liq">Lucro ${fmt(x.total-(x.maq?x.total-x.liquido:0)-x.custo)}</small>`:""}</span><button class="rm" data-rv="${x._i}">Remover</button></div>`;
+    return `<div class="rg"><span>${dt?(data?dm(dt)+" ":"")+p2(dt.getHours())+":"+p2(dt.getMinutes())+" - ":""}${esc(vis(x.desc||x.linha))}<small>${esc(vis(x.metodo))}${x.ap?" - "+esc(x.ap):""}${x.consumo?" - não entra no total vendido":""}${ehFiado(x)?" - ainda não recebido, fora do total":""}${x.recebidoFiado?" - recebimento de crediário":""}${x.manual?" - lançado à mão":""}</small>${cartao}</span><span class="vl"><b>${fmt(x.total)}</b>${liq}${x.custo>0&&!x.consumo&&!ehFiado(x)?`<small class="liq">Lucro ${fmt(x.total-(x.maq?x.total-x.liquido:0)-x.custo)}</small>`:""}</span><button class="rm" data-rv="${x._i}">Remover</button></div>`;
   };
   const bloco=(tit,sub,l,data,desp)=>{
     const c=calcVendas(l),dp=desp||0,lucro=c.lv-c.cons-dp;
     const temLucro=l.some(x=>x.custo!==undefined)||c.cons>0||dp>0||c.rec>0;
     return `<div class="dia"><span>${tit}</span><span>${sub}</span></div><div class="card" style="padding:0 14px">${l.map(x=>linha(x,data)).join("")}</div>
-      <div class="resumo"><div><span>Total vendido</span><b>${fmt(c.bt)}</b></div>${c.rec?`<div style="color:var(--muted)"><span>Dentro disso, fiado recebido</span><b>${fmt(c.rec)}</b></div>`:""}<div><span>Taxas das maquininhas</span><b>−${fmt(c.tx)}</b></div><div class="fin2"><span>Líquido recebido</span><b>${fmt(c.bt-c.tx)}</b></div>${c.fi?`<div style="color:var(--muted)"><span>Fiado do dia, ainda a receber (fora do total)</span><b>${fmt(c.fi)}</b></div>`:""}</div>
-      ${temLucro?`<div class="resumo" style="margin-top:8px"><div><span>Custo dos produtos vendidos</span><b>−${fmt(c.cu)}</b></div><div><span>Lucro das vendas</span><b>${fmt(c.lv)}</b></div>${c.cons?`<div><span>Consumo pessoal (custo)</span><b>−${fmt(c.cons)}</b></div>`:""}${dp?`<div><span>Desperdício (custo)</span><b>−${fmt(dp)}</b></div>`:""}<div class="fin2"><span>Lucro do dia</span><b style="color:${lucro<0?"var(--bad)":"var(--ok)"}">${fmt(lucro)}</b></div>${c.cu>0?`<div class="reg" style="margin:4px 0 0">Lucro de ${Math.round(c.lv/c.cu*100)}% sobre o custo</div>`:""}${c.sem?`<div class="reg" style="margin:4px 0 0">${c.sem} venda${c.sem>1?"s":""} sem custo registrado não entra${c.sem>1?"m":""} no lucro.</div>`:""}${c.semRec?`<div class="reg" style="margin:4px 0 0">${c.semRec} recebimento${c.semRec>1?"s":""} de fiado sem custo conhecido conta${c.semRec>1?"m":""} como lucro total.</div>`:""}</div>`:""}`;
+      <div class="resumo"><div><span>Total vendido</span><b>${fmt(c.bt)}</b></div>${c.rec?`<div style="color:var(--muted)"><span>Dentro disso, crediário recebido</span><b>${fmt(c.rec)}</b></div>`:""}<div><span>Taxas das maquininhas</span><b>−${fmt(c.tx)}</b></div><div class="fin2"><span>Líquido recebido</span><b>${fmt(c.bt-c.tx)}</b></div>${c.fi?`<div style="color:var(--muted)"><span>Crediário do dia, ainda a receber (fora do total)</span><b>${fmt(c.fi)}</b></div>`:""}</div>
+      ${temLucro?`<div class="resumo" style="margin-top:8px"><div><span>Custo dos produtos vendidos</span><b>−${fmt(c.cu)}</b></div><div><span>Lucro das vendas</span><b>${fmt(c.lv)}</b></div>${c.cons?`<div><span>Consumo pessoal (custo)</span><b>−${fmt(c.cons)}</b></div>`:""}${dp?`<div><span>Desperdício (custo)</span><b>−${fmt(dp)}</b></div>`:""}<div class="fin2"><span>Lucro do dia</span><b style="color:${lucro<0?"var(--bad)":"var(--ok)"}">${fmt(lucro)}</b></div>${c.cu>0?`<div class="reg" style="margin:4px 0 0">Lucro de ${Math.round(c.lv/c.cu*100)}% sobre o custo</div>`:""}${c.sem?`<div class="reg" style="margin:4px 0 0">${c.sem} venda${c.sem>1?"s":""} sem custo registrado não entra${c.sem>1?"m":""} no lucro.</div>`:""}${c.semRec?`<div class="reg" style="margin:4px 0 0">${c.semRec} recebimento${c.semRec>1?"s":""} de crediário sem custo conhecido conta${c.semRec>1?"m":""} como lucro total.</div>`:""}</div>`:""}`;
   };
   const n=l=>{const v=l.filter(x=>!x.recebidoFiado).length,r=l.length-v;return (v?`${v} venda${v>1?"s":""}`:"")+(v&&r?" + ":"")+(r?`${r} recebimento${r>1?"s":""}`:"")};
   if(porData("registro")){
@@ -716,7 +717,7 @@ function listaRegistro(){
       +(chaves.length>limite?`<button class="chip full" id="rmais" style="width:100%;margin-top:12px">Mostrar mais dias (${chaves.length-limite} dias mais antigos)</button>`:"");
     if($("rmais"))$("rmais").onclick=()=>{regDias+=14;listaRegistro()};
   }else box.innerHTML=bloco("Resultado",n(h),h,true);
-  box.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{const i=+b.dataset.rv,u=lerHist()[i];confirmar(u.recebidoFiado?`Apagar este recebimento de ${fmt(u.total)} (${u.pessoa})? A pessoa volta a dever esse valor e o dinheiro sai do caixa.`:`Apagar esta venda: ${u.desc||u.linha}, ${fmt(u.total)}? O estoque volta e, se foi fiado, sai da conta da pessoa.`,()=>apagarVenda(i))});
+  box.querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>{const i=+b.dataset.rv,u=lerHist()[i];confirmar(u.recebidoFiado?`Apagar este recebimento de ${fmt(u.total)} (${u.pessoa})? A pessoa volta a dever esse valor e o dinheiro sai do caixa.`:`Apagar esta venda: ${u.desc||u.linha}, ${fmt(u.total)}? O estoque volta e, se foi no crediário, sai da conta da pessoa.`,()=>apagarVenda(i))});
 }
 
 /* Fiados */
@@ -738,12 +739,12 @@ function renderFiados(){
     v.innerHTML=`<div class="top"><button class="back" id="fv">Voltar</button><h2>${esc(p.nome)}</h2><span></span></div>
       ${infoTxt(p)?`<div class="reg" style="margin:0 0 8px">${esc(infoTxt(p))}${i.telefone?` - <a href="tel:${esc(i.telefone.replace(/[^0-9+]/g,""))}" style="color:var(--green)">Ligar</a>`:""}</div>`:""}
       <div class="res ${s>0?"bad":"ok"}"><div class="l">${s>0?"Deve":s<0?"Tem crédito (pagou a mais)":"Em dia"}</div><div class="v">${fmt(Math.abs(s))}</div></div>
-      <details open><summary>${ed?"Editar fiado":"Adicionar fiado (caderno ou novo)"}</summary><div class="form">
+      <details open><summary>${ed?"Editar compra do crediário":"Adicionar compra no crediário (caderno ou nova)"}</summary><div class="form">
         <label class="full">O que foi comprado<input id="fad" autocomplete="off" value="${ed?esc(ed.desc):""}"${travado?" disabled":""}></label>
         <label>Valor<input id="fav" inputmode="decimal" placeholder="12,50" autocomplete="off" value="${ed?precoTxt(ed.total):""}"${travado?" disabled":""}></label>
         <label>Data<input id="fadt" type="date" max="${hoje}" value="${ed?chaveDia(new Date(ed.ts)):(ultDataF||hoje)}"></label>
         <label class="full">Hora (opcional)<input id="fah" type="time" value="${ed?hhmm(ed.ts):hhmm(Date.now())}"></label>
-        <button class="go full" id="fab">${ed?"Salvar alteração":"Adicionar fiado"}</button>${ed?`<button class="chip full" id="fac">Cancelar edição</button>`:""}</div>
+        <button class="go full" id="fab">${ed?"Salvar alteração":"Adicionar compra"}</button>${ed?`<button class="chip full" id="fac">Cancelar edição</button>`:""}</div>
         <div class="reg">${travado?"Esta compra foi feita pelo caixa, com produtos. Só a data pode mudar. ":""}Vai para o Registro de vendas na data escolhida e não mexe no estoque.</div><div class="reg" id="famsg"></div></details>
       <details data-sec="pag" ${secAberta==="pag"?"open":""}><summary>Registrar pagamento</summary><div class="form">
         <label>Valor<input id="fp" inputmode="decimal" placeholder="20,00" autocomplete="off"></label>
@@ -770,7 +771,7 @@ function renderFiados(){
       const msg=ed?editaFiado(p,ke,desc,val,dtS,hS):criaFiado(p,desc,val,dtS,hS);
       if(msg){$("famsg").textContent=msg;$("famsg").style.color="var(--bad)";$("famsg").scrollIntoView({block:"center"});return}
       ultDataF=dtS;const foi=ed;editF=null;renderFiados();
-      $("famsg").textContent=foi?"Fiado alterado.":"Fiado adicionado e lançado no Registro.";
+      $("famsg").textContent=foi?"Compra alterada.":"Compra adicionada e lançada no Registro.";
     };
     if(ed)$("fac").onclick=()=>{editF=null;renderFiados()};
     $("fpb").onclick=()=>{
@@ -783,7 +784,7 @@ function renderFiados(){
       if(val>dev)confirmar(`${p.nome} deve ${fmt(dev)}. Registrar ${fmt(val)} deixa ${fmt(val-dev)} de crédito para ela usar depois. Confirma?`,faz);
       else faz();
     };
-    $("fidel").onclick=()=>P()&&confirmar(`Apagar a conta de ${p.nome}? A pessoa, o histórico dela, os fiados lançados à mão e os recebimentos saem do app (e o dinheiro recebido sai do caixa). As vendas feitas pelo caixa continuam no Registro. Não dá para desfazer. Se só mudou o nome, use Salvar dados.`,()=>{apagaPessoa(P());aberta=null;abertaK=null;editF=null;renderFiados()});
+    $("fidel").onclick=()=>P()&&confirmar(`Apagar a conta de ${p.nome}? A pessoa, o histórico dela, as compras do crediário lançadas à mão e os recebimentos saem do app (e o dinheiro recebido sai do caixa). As vendas feitas pelo caixa continuam no Registro. Não dá para desfazer. Se só mudou o nome, use Salvar dados.`,()=>{apagaPessoa(P());aberta=null;abertaK=null;editF=null;renderFiados()});
     $("fisave").onclick=()=>{
       P();const msgN=renomeiaPessoa(p,$("fi0").value);if(msgN){$("fimsg").textContent=msgN;return}
       abertaK=idP(p);
@@ -812,7 +813,7 @@ function renderFiados(){
     const aviso=e=>e.t==="c"?`Remover da conta de ${p.nome}: ${e.desc}, ${fmt(e.total)}? O valor sai da dívida e a linha sai do Registro de vendas.${manual(e)?"":" Como foi uma venda do caixa, o estoque dos produtos volta."}`:`Remover o pagamento de ${fmt(e.total)} da conta de ${p.nome}? A dívida volta a subir. O recebimento também sai do Registro.${e.caixa?" O dinheiro também sai do caixa.":""}`;
     if(ev.length){
       $("fu").onclick=()=>confirmar(aviso(ev[0]),()=>tirar(ev[0]));
-      $("ft").onclick=()=>confirmar(`Apagar TODO o histórico de ${p.nome}, em todos os aparelhos? A dívida zera, os fiados lançados à mão saem do Registro (vendas do caixa continuam lá) e os pagamentos em dinheiro saem do caixa. Não dá para desfazer.`,()=>{
+      $("ft").onclick=()=>confirmar(`Apagar TODO o histórico de ${p.nome}, em todos os aparelhos? A dívida zera, as compras do crediário lançadas à mão saem do Registro (vendas do caixa continuam lá) e os pagamentos em dinheiro saem do caixa. Não dá para desfazer.`,()=>{
         P();salvarHist(lerHist().filter(x=>!((x.manual&&daPessoa(x,p))||(x.recebidoFiado&&daPessoa(x,p)))));
         CAIXA=CAIXA.filter(m=>!(m.tipo==="fiado"&&String(m.ref||"").startsWith(idP(p)+":")));guardar("mm_caixa",CAIXA);
         p.compras=[];p.pagos=[];guardar("mm_pessoas",PESSOAS);renderFiados();
@@ -829,7 +830,7 @@ function renderFiados(){
   }
   v.innerHTML=`<div class="form"><input class="full" id="fn" placeholder="Nome (ex: Celio prefeitura)" autocomplete="off"><button class="go full" id="fa">Cadastrar pessoa</button></div>
     <div class="chips" style="margin-top:8px"><button class="chip on" id="frel">Relatórios</button></div>
-    <h3>Pessoas que podem pegar fiado</h3>
+    <h3>Pessoas que podem comprar no crediário</h3>
     ${barraFiltro("pessoas",ORDP)}<div id="flista"></div>`;
   $("frel").onclick=()=>{relat={kind:"fiados",tipo:"mes",ref:chaveDia(new Date())};renderFiados();window.scrollTo(0,0)};
   const lista=()=>{
@@ -1010,7 +1011,7 @@ function listaGastos(){
 }
 
 /* Menu */
-const MENU=[["catalogo","Catálogo","Vender e montar pedidos"],["estoque","Estoque","Quantidades e preços"],["registro","Registro","Vendas e totais do dia"],["gastos","Gastos","Anotar o que foi gasto"],["fiados","Fiados","Contas de cada pessoa"],["maq","Maquininhas","Taxas e conta que recebe"],["backup","Backup","Salvar tudo em arquivo TXT"],["disp","Dispositivos","Quem está conectado e senha"],["caixa","Caixa","Saldo, notas e moedas"],["novidades","Novidades","O que mudou em cada versão"],["tutorial","Tutorial","Como usar cada parte do app"]];
+const MENU=[["catalogo","Catálogo","Vender e montar pedidos"],["estoque","Estoque","Quantidades e preços"],["registro","Registro","Vendas e totais do dia"],["gastos","Gastos","Anotar o que foi gasto"],["fiados","Crediário","Contas de cada pessoa"],["maq","Maquininhas","Taxas e conta que recebe"],["backup","Backup","Salvar tudo em arquivo TXT"],["disp","Dispositivos","Quem está conectado e senha"],["caixa","Caixa","Saldo, notas e moedas"],["novidades","Novidades","O que mudou em cada versão"],["tutorial","Tutorial","Como usar cada parte do app"]];
 let atual="catalogo";
 const ICO={
   catalogo:'<path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
@@ -1193,7 +1194,7 @@ function textoBackup(){
   const L=[],sec=t=>L.push("","=".repeat(50),t,"=".repeat(50)),hist=lerHist();
   L.push("M&M DELÍCIAS - BACKUP",`Gerado em ${dhf(Date.now())}`);
   sec(`VENDAS (${hist.length})`);
-  hist.forEach(x=>L.push(x.linha+(x.maq?` | ${x.maq}${x.conta?" ("+x.conta+")":""}, taxa ${pct(x.taxa)}%, líquido ${fmt(x.liquido)}`:"")));
+  hist.forEach(x=>L.push(vis(x.linha)+(x.maq?` | ${x.maq}${x.conta?" ("+x.conta+")":""}, taxa ${pct(x.taxa)}%, líquido ${fmt(x.liquido)}`:"")));
   sec(`GASTOS (${GASTOS.length})`);
   GASTOS.forEach(g=>L.push(`${dhf(g.ts)} | ${g.local} | ${fmt(g.valor)}${g.tipo?" | "+TIPO[g.tipo]:""}`));
   sec(`CONTAS CADASTRADAS (${CONTAS.length})`);
@@ -1260,7 +1261,7 @@ function restaurar(d){
 }
 function renderBackup(){
   const u=carregar("mm_ultbk",0);
-  $("v-backup").innerHTML=`<div class="aviso" style="border-color:var(--green);border-left-color:var(--green)"><b style="color:var(--text)">${u?"Último backup: "+dhf(u):"Nenhum backup feito ainda"}</b><div class="reg" style="margin:4px 0 0">O arquivo TXT guarda vendas, gastos, contas, fiados, estoque e maquininhas. Dá para abrir no Bloco de Notas.</div></div>
+  $("v-backup").innerHTML=`<div class="aviso" style="border-color:var(--green);border-left-color:var(--green)"><b style="color:var(--text)">${u?"Último backup: "+dhf(u):"Nenhum backup feito ainda"}</b><div class="reg" style="margin:4px 0 0">O arquivo TXT guarda vendas, gastos, contas, crediário, estoque e maquininhas. Dá para abrir no Bloco de Notas.</div></div>
     <button class="go full" id="bks" style="margin-top:12px">Salvar backup em arquivo TXT</button>
     <h3>Restaurar um backup</h3>
     <div class="reg" style="margin:0 0 8px">Escolha um arquivo salvo por aqui. Isso substitui os dados atuais deste celular.</div>
@@ -1277,9 +1278,9 @@ function renderBackup(){
       let d=null;try{d=JSON.parse(m[1])}catch(x){}
       const ok=d&&d.app==="mm-caixa"&&["produtos","vendas","pessoas","gastos","contas","pagas"].every(k=>Array.isArray(d[k]))&&d.maq&&Array.isArray(d.maq.lista);
       if(!ok){$("bkmsg").textContent="Esse arquivo não parece um backup do M&M Delícias.";return}
-      escolha(`Backup de ${dhf(d.gerado)}`,`Tem ${d.vendas.length} vendas, ${d.gastos.length} gastos e ${d.pessoas.length} pessoas no fiado.\n\nRecuperar o que falta: traz de volta o que está no backup e não está no app, sem apagar nada do que foi lançado depois.\n\nSubstituir tudo: o app volta a ser exatamente o backup, EM TODOS OS APARELHOS. O que foi lançado depois do backup é apagado.`,[
+      escolha(`Backup de ${dhf(d.gerado)}`,`Tem ${d.vendas.length} vendas, ${d.gastos.length} gastos e ${d.pessoas.length} pessoas no crediário.\n\nRecuperar o que falta: traz de volta o que está no backup e não está no app, sem apagar nada do que foi lançado depois.\n\nSubstituir tudo: o app volta a ser exatamente o backup, EM TODOS OS APARELHOS. O que foi lançado depois do backup é apagado.`,[
         {t:"Recuperar o que falta (recomendado)",f:()=>recuperar(d)},
-        {t:"Substituir tudo",f:()=>confirmar(`Substituir TUDO pelo backup de ${dhf(d.gerado)}? Vendas, fiados, gastos e caixa lançados depois dele serão apagados em todos os aparelhos. Não dá para desfazer.`,()=>restaurar(d))},
+        {t:"Substituir tudo",f:()=>confirmar(`Substituir TUDO pelo backup de ${dhf(d.gerado)}? Vendas, crediário, gastos e caixa lançados depois dele serão apagados em todos os aparelhos. Não dá para desfazer.`,()=>restaurar(d))},
         {t:"Cancelar",f:()=>{}}]);
     };
     r.readAsText(f);
@@ -1374,7 +1375,7 @@ let wAberto=null,contagem=null;
 const NOTAS_BRL=[20000,10000,5000,2000,1000,500,200],MOEDAS_BRL=[100,50,25,10,5,1];
 const DEN_BRL=()=>[...NOTAS_BRL.map(c=>[c,"Nota"]),...MOEDAS_BRL.map(c=>[c,"Moeda"])];
 const qtdsTxt=q=>q&&Object.keys(q).length?DEN_BRL().filter(([c])=>q[c]>0).map(([c])=>`${q[c]}x ${fmt(c)}`).join(", "):"";
-const ROT_CAIXA={inicial:"Abertura do dia",adicionar:"Adicionou ao caixa",retirar:"Retirou do caixa",venda:"Venda em dinheiro",fiado:"Pagamento de fiado",ajuste:"Acerto do caixa"};
+const ROT_CAIXA={inicial:"Abertura do dia",adicionar:"Adicionou ao caixa",retirar:"Retirou do caixa",venda:"Venda em dinheiro",fiado:"Pagamento de crediário",ajuste:"Acerto do caixa"};
 const custoDe=p=>p[7]||0;
 const custoSub=(p,x)=>x&&x.custo>0?x.custo:custoDe(p); // subdivisão sem custo usa o custo do produto
 function custoVenda(p){ // custo de 1 unidade vendida sem saber qual subdivisão foi: média pelo estoque
@@ -1439,7 +1440,7 @@ function criaFiado(p,desc,valor,dataStr,horaStr){ // devolve uma mensagem de err
   return null;
 }
 function editaFiado(p,k,desc,valor,dataStr,horaStr){
-  const c=p.compras[k];if(!c)return "Fiado não encontrado.";
+  const c=p.compras[k];if(!c)return "Compra não encontrada.";
   const h=lerHist(),i=h.findIndex(x=>x.ts===c.ts&&ehFiado(x));
   const travado=i>=0&&!!h[i].it; // feito pelo caixa, com produtos: só a data pode mudar
   if(!travado&&(!desc||!(valor>0)))return "Informe o que foi comprado e o valor.";
@@ -1666,13 +1667,13 @@ function textoRelatorio(r){
   const L=[],c=r.c,ln=(t,v)=>L.push(t+": "+v),sec=t=>L.push("","== "+t+" ==");
   L.push("M&M DELÍCIAS - RELATÓRIO "+({dia:"DO DIA",semana:"DA SEMANA",mes:"DO MÊS"}[r.tipo]),r.nome,"Gerado em "+dhf(Date.now()));
   sec("VENDAS");
-  ln("Total vendido",fmt(c.bt));if(c.rec)ln("  dentro disso, fiado recebido",fmt(c.rec));
+  ln("Total vendido",fmt(c.bt));if(c.rec)ln("  dentro disso, crediário recebido",fmt(c.rec));
   ln("Taxas das maquininhas","-"+fmt(c.tx));ln("Líquido recebido",fmt(r.liquido));
   ln("Vendas no balcão",String(r.nVendas));if(r.nVendas)ln("Ticket médio",fmt(r.ticket));
   sec("POR FORMA DE PAGAMENTO");
   Object.entries(r.formas).sort((a,b)=>b[1].total-a[1].total).forEach(([m,f])=>ln(`${m} (${f.n})`,fmt(f.total)+(f.taxa?` (taxa -${fmt(f.taxa)})`:"")));
   if(!Object.keys(r.formas).length)L.push("Nenhuma venda.");
-  sec("FIADO");ln("Vendido fiado (a receber)",fmt(c.fi));ln("Recebido de fiado",fmt(c.rec));ln("Total em aberto hoje",fmt(r.abertoFiado));
+  sec("CREDIÁRIO");ln("Vendido no crediário (a receber)",fmt(c.fi));ln("Recebido do crediário",fmt(c.rec));ln("Total em aberto hoje",fmt(r.abertoFiado));
   sec("LUCRO");ln("Custo dos produtos vendidos","-"+fmt(c.cu));ln("Lucro das vendas",fmt(c.lv));
   if(c.cons)ln("Consumo pessoal (custo)","-"+fmt(c.cons));if(r.dp)ln("Desperdício (custo)","-"+fmt(r.dp));ln("LUCRO",fmt(r.lucro));
   if(c.sem)L.push(`(${c.sem} venda(s) sem custo registrado fora do lucro)`);
@@ -1682,7 +1683,7 @@ function textoRelatorio(r){
   if(r.desp.length){sec("DESPERDÍCIO");r.desp.forEach(d=>L.push(`${dhf(d.ts)} | ${d.nome}${d.sub?" - "+d.sub:""} (${d.qtd}) | ${fmt(d.valor)}${d.motivo?" | "+d.motivo:""}`))}
   if(r.tipo!=="dia"&&r.porDia.length){sec("DIA A DIA");r.porDia.forEach(d=>L.push(`${d.dia.split("-").reverse().join("/")} | vendido ${fmt(d.vendido)} | líquido ${fmt(d.liquido)} | lucro ${fmt(d.lucro)} | gastos ${fmt(d.gastos)}`))}
   if(r.caixa){const x=r.caixa;sec("CAIXA (DINHEIRO)");ln(x.ini.aberto?"Início do dia":"Início (vinha de antes)",fmt(x.ini.total)+(x.ini.qtds&&Object.keys(x.ini.qtds).length?" ("+qtdsTxt(x.ini.qtds)+")":""));
-    if(x.vendas)ln("Vendas em dinheiro",fmt(x.vendas));if(x.fiado)ln("Pagamentos de fiado",fmt(x.fiado));if(x.adicionado)ln("Adicionado",fmt(x.adicionado));if(x.retirado)ln("Retirado","-"+fmt(x.retirado));if(x.acertos)ln("Acertos",fmt(x.acertos));
+    if(x.vendas)ln("Vendas em dinheiro",fmt(x.vendas));if(x.fiado)ln("Pagamentos de crediário",fmt(x.fiado));if(x.adicionado)ln("Adicionado",fmt(x.adicionado));if(x.retirado)ln("Retirado","-"+fmt(x.retirado));if(x.acertos)ln("Acertos",fmt(x.acertos));
     ln("Deveria ter",fmt(x.esperado));if(x.fech){ln("Contado no fim",fmt(x.contado)+(Object.keys(x.fech.qtds).length?" ("+qtdsTxt(x.fech.qtds)+")":""));ln(x.dif===0?"Confere":x.dif>0?"Sobrou":"Faltou",fmt(Math.abs(x.dif)))}}
   return L.join("\r\n");
 }
@@ -1738,7 +1739,7 @@ function textoRelGastos(r){
 function textoRelFiados(r){
   const L=[],ln=(t,v)=>L.push(t+": "+v),sec=t=>L.push("","== "+t+" ==");
   L.push("M&M DELÍCIAS - RELATÓRIO DE FIADOS "+({dia:"DO DIA",semana:"DA SEMANA",mes:"DO MÊS"}[r.tipo]),r.nome,"Gerado em "+dhf(Date.now()));
-  sec("NO PERÍODO");ln("Vendido fiado",fmt(r.vendido));ln("Recebido",fmt(r.recebido));if(r.taxas)ln("Taxas das maquininhas","-"+fmt(r.taxas));ln("Líquido recebido",fmt(r.liquido));
+  sec("NO PERÍODO");ln("Vendido no crediário",fmt(r.vendido));ln("Recebido",fmt(r.recebido));if(r.taxas)ln("Taxas das maquininhas","-"+fmt(r.taxas));ln("Líquido recebido",fmt(r.liquido));
   Object.entries(r.formas).sort((a,b)=>b[1].total-a[1].total).forEach(([m,f])=>ln(`  ${m} (${f.n})`,fmt(f.total)));
   sec("HOJE");ln("Total em aberto",fmt(r.aberto)+` (${r.devedores.length} pessoa${r.devedores.length===1?"":"s"})`);if(r.creditos)ln("Créditos (pagaram a mais)",fmt(r.creditos));
   if(r.pessoas.length){sec("MOVIMENTO POR PESSOA");r.pessoas.forEach(x=>L.push(`${x.nome} | comprou ${fmt(x.comprou)} | pagou ${fmt(x.pagou)} | ${x.deve>0?"deve "+fmt(x.deve):x.deve<0?"crédito "+fmt(-x.deve):"em dia"}`))}
@@ -1773,7 +1774,7 @@ let cxComp=null; // dia aberto na tela de comparação
 function linhasResumoCaixa(r){
   const l=(t,v,cor)=>`<div><span>${t}</span><b${cor?` style="color:var(--${cor})"`:""}>${v}</b></div>`;
   return l(r.ini.aberto?`Início do dia (${hhmm(r.ini.ts)})`:"Início (vinha de antes)",fmt(r.ini.total))
-    +(r.vendas?l("+ Vendas em dinheiro",fmt(r.vendas)):"")+(r.fiado?l("+ Pagamentos de fiado",fmt(r.fiado)):"")
+    +(r.vendas?l("+ Vendas em dinheiro",fmt(r.vendas)):"")+(r.fiado?l("+ Pagamentos de crediário",fmt(r.fiado)):"")
     +(r.adicionado?l("+ Adicionado",fmt(r.adicionado)):"")+(r.retirado?l("− Retirado","−"+fmt(r.retirado)):"")
     +(r.acertos?l("Acertos no meio do dia",(r.acertos>0?"+":"")+fmt(r.acertos)):"")
     +`<div class="fin2"><span>Deveria ter${r.fech?" no fim":" agora"}</span><b>${fmt(r.esperado)}</b></div>`
@@ -2066,7 +2067,7 @@ async function iniciarSync(){
     if(!r.ok)throw new Error("sync "+r.status);
     const srv=vazio();aplica(srv,r.d.registros);
     const n=r.d.registros.filter(x=>x.dados!==null).length;
-    const res=`${lerHist().length} vendas, ${GASTOS.length} gastos e ${PESSOAS.length} pessoas no fiado`;
+    const res=`${lerHist().length} vendas, ${GASTOS.length} gastos e ${PESSOAS.length} pessoas no crediário`;
     const comecar=(base,store)=>{
       sync.perguntando=false;
       gravaLocal("mm_antes_sync",dadosBackup());               // cópia de segurança dos dados deste aparelho
@@ -2168,7 +2169,7 @@ const TUTORIAL=[
   "<b>Dinheiro:</b> digite quanto o cliente deu (ou use os atalhos <b>Valor exato</b>, R$ 10, 20...). O app mostra o troco em verde, ou quanto falta em vermelho. A venda entra sozinha no Caixa, já descontando o troco.",
   "<b>Pix:</b> só escolher e finalizar.",
   "<b>Cartão Débito / Crédito:</b> usa a maquininha marcada como <i>em uso</i> na tela Maquininhas. A taxa é descontada e o Registro mostra o valor líquido.",
-  "<b>Fiado:</b> escolha a pessoa (dá para pesquisar pelo nome). A compra vai para a conta dela. Fiado <b>não</b> entra no total nem no lucro do dia: só entra quando a pessoa pagar.",
+  "<b>Crediário:</b> escolha a pessoa (dá para pesquisar pelo nome). A compra vai para a conta dela. O crediário <b>não</b> entra no total nem no lucro do dia: só entra quando a pessoa pagar.",
   "<b>Consumo pessoal:</b> para o que a casa ou a família consome. Desconta do estoque, não é cobrado e conta como custo, fora do total vendido."]],
  ["Mesas (cliente que paga depois)",[
   "Monte o pedido e toque em <b>Guardar pedido</b>. Ele vai para a coluna da esquerda como <i>Mesa 1</i>, <i>Mesa 2</i>..., com o total e o aparelho que guardou. A tela fica livre para o próximo cliente.",
@@ -2192,12 +2193,12 @@ const TUTORIAL=[
  ["Registro (vendas e lucro)",[
   "Mostra as vendas dos últimos dias com vendas, das mais recentes para as mais antigas. <b>Mostrar mais dias</b> abre os dias anteriores.",
   "Cada dia tem dois resumos: <b>Total vendido / Líquido recebido</b> (o que entrou, já sem as taxas) e <b>Lucro do dia</b> (vendas menos custo, consumo pessoal e desperdício).",
-  "Fiado aparece marcado como <i>ainda não recebido, fora do total</i>. Quando a pessoa paga, surge a linha <i>Recebido de (nome)</i>, que entra no total e no lucro daquele dia.",
+  "Crediário aparece marcado como <i>ainda não recebido, fora do total</i>. Quando a pessoa paga, surge a linha <i>Recebido de (nome)</i>, que entra no total e no lucro daquele dia.",
   "<b>Pesquisar</b> e a caixa de ordem (mais recente, menor/maior preço, A-Z) ajudam a achar uma venda. Pesquisando, por exemplo, <i>Pix</i>, os totais mostram só o que foi em Pix.",
-  "<b>Remover</b> apaga uma venda: o estoque volta e, se era fiado, sai da conta da pessoa. <b>Apagar tudo</b> apaga todas as vendas em todos os aparelhos: use só se tiver certeza."]],
+  "<b>Remover</b> apaga uma venda: o estoque volta e, se era no crediário, sai da conta da pessoa. <b>Apagar tudo</b> apaga todas as vendas em todos os aparelhos: use só se tiver certeza."]],
  ["Relatórios (dia, semana e mês)",[
   "No Registro, toque em <b>Relatórios</b>. Escolha <b>Dia</b>, <b>Semana</b> (de segunda a domingo) ou <b>Mês</b>, e use <b>‹</b> e <b>›</b> para ir ao período anterior ou seguinte.",
-  "O relatório mostra: total vendido, taxas, líquido, ticket médio, quanto entrou em cada forma de pagamento, lucro (com custo, consumo pessoal e desperdício), fiado vendido e recebido, gastos da empresa e pessoais, produtos mais vendidos e, na semana e no mês, o resultado de cada dia (toque em <b>Ver</b> para abrir o dia).",
+  "O relatório mostra: total vendido, taxas, líquido, ticket médio, quanto entrou em cada forma de pagamento, lucro (com custo, consumo pessoal e desperdício), crediário vendido e recebido, gastos da empresa e pessoais, produtos mais vendidos e, na semana e no mês, o resultado de cada dia (toque em <b>Ver</b> para abrir o dia).",
   "<b>Sobra</b> é o líquido recebido menos os gastos da empresa. O relatório do dia também mostra o Caixa: como começou, o que entrou e saiu, e se sobrou ou faltou no fim.",
   "<b>Baixar (TXT)</b> salva o relatório num arquivo. <b>Compartilhar</b> (ou <b>Copiar</b>) manda o texto para o WhatsApp ou outro app."]],
  ["Gastos e contas",[
@@ -2206,32 +2207,32 @@ const TUTORIAL=[
   "<b>Contas:</b> toque no botão Contas. Cadastre a conta com nome e frequência: <b>Mensal</b> (dia do mês), <b>Semanal</b> (dia da semana) ou <b>Diária</b>. Ela aparece sozinha a cada período.",
   "Em cada conta: <b>Pago? Sim</b> pede o valor, registra a conta como paga e já lança o gasto. <b>Não</b> deixa a conta vermelha até ser paga. Conta que passa do dia sem pagar também fica vermelha e continua aparecendo.",
   "<b>Excluir conta</b> faz ela parar de aparecer; o que já foi pago continua no histórico."]],
- ["Relatórios de gastos e de fiados",[
-  "Em <b>Gastos</b> e em <b>Fiados</b> também tem o botão <b>Relatórios</b>, com as abas <b>Dia</b>, <b>Semana</b> e <b>Mês</b> e as setas <b>‹ ›</b>, igual ao do Registro. Eles abrem no mês atual.",
+ ["Relatórios de gastos e do crediário",[
+  "Em <b>Gastos</b> e em <b>Crediário</b> também tem o botão <b>Relatórios</b>, com as abas <b>Dia</b>, <b>Semana</b> e <b>Mês</b> e as setas <b>‹ ›</b>, igual ao do Registro. Eles abrem no mês atual.",
   "<b>Gastos:</b> total, da empresa, pessoais, contas pagas, média por dia, comparação com o período anterior, onde mais gastou (o mesmo lugar escrito de jeitos diferentes, como <i>Mercado</i> e <i>mercado</i>, conta junto), dia a dia e a lista dos gastos.",
-  "<b>Fiados:</b> quanto foi vendido fiado e quanto foi recebido no período (com a forma de pagamento e as taxas do cartão), quem comprou e pagou, e hoje: o total em aberto, quem deve e os créditos.",
+  "<b>Crediário:</b> quanto foi vendido no crediário e quanto foi recebido no período (com a forma de pagamento e as taxas do cartão), quem comprou e pagou, e hoje: o total em aberto, quem deve e os créditos.",
   "<b>Baixar (TXT)</b> e <b>Compartilhar</b> funcionam como no relatório de vendas."]],
- ["Fiados",[
+ ["Crediário",[
   "<b>Cadastrar pessoa:</b> escreva o nome e toque em <b>Cadastrar pessoa</b>. A lista mostra quanto cada um deve e pode ser ordenada por maior dívida, nome etc.",
   "Toque na pessoa para abrir a conta dela.",
-  "<b>Adicionar fiado (caderno ou novo):</b> serve para passar o caderno para o app. Escreva o que foi comprado, o valor e a <b>data do caderno</b>. Vai para a conta e para o Registro naquela data, sem mexer no estoque.",
+  "<b>Adicionar compra no crediário (caderno ou nova):</b> serve para passar o caderno para o app. Escreva o que foi comprado, o valor e a <b>data do caderno</b>. Vai para a conta e para o Registro naquela data, sem mexer no estoque.",
   "<b>Editar</b> em cada compra corrige a data, o texto e o valor. Compras feitas pelo caixa (com produtos) só mudam de data.",
   "<b>Registrar pagamento:</b> valor, forma (Dinheiro, Pix, Cartão Débito, Cartão Crédito, Outro) e data. Pagamento em dinheiro de hoje entra no caixa. No cartão, a taxa da maquininha em uso é descontada e o Registro mostra o líquido.",
   "<b>Nome e dados da pessoa:</b> trocar o nome (o histórico continua), telefone, documento, e-mail, endereço e observações. <b>Apagar esta conta</b> remove a pessoa e o histórico dela."]],
  ["Caixa",[
   "<b>Abrir o dia (o melhor jeito):</b> em <i>Notas e moedas</i>, informe quantas notas e moedas de cada valor tem e toque em <b>Abrir o dia com esta contagem</b>. O app acerta o saldo e guarda as notas e moedas. Em <b>Hoje</b> aparece a hora, o valor e as notas e moedas com que o dia começou.",
   "<b>Abrir o dia só com o valor:</b> digite o valor e toque em <b>Abrir o dia: o caixa tem este valor</b>. O app <b>acerta</b> o saldo para esse valor (não soma), mas não guarda as notas.",
-  "<b>Hoje</b> mostra a conta do dia: início + vendas em dinheiro + pagamentos de fiado + adicionado − retirado = quanto <b>deveria ter</b>.",
+  "<b>Hoje</b> mostra a conta do dia: início + vendas em dinheiro + pagamentos de crediário + adicionado − retirado = quanto <b>deveria ter</b>.",
   "<b>Finalizar o dia:</b> no fim, conte as notas e moedas e toque em <b>Finalizar o dia com esta contagem</b>. Abre a tela <b>Antes e depois</b>: quanto deveria ter, quanto foi contado, se <i>Confere</i>, <i>Sobrou</i> ou <i>Faltou</i>, e uma tabela com cada nota e moeda no início e no fim. Se não conferir, <b>Acertar o caixa</b> muda o saldo para o valor contado. No dia seguinte, a contagem do fim já aparece pronta para abrir o dia.",
   "<b>Dias anteriores</b> lista os últimos dias, com início, contagem e diferença. <b>Ver</b> abre o antes e depois daquele dia.",
-  "Vendas em dinheiro e pagamentos de fiado em dinheiro entram sozinhos. Para tirar ou pôr dinheiro por outro motivo (sangria, troco trazido de casa), use <b>− Retirar</b> ou <b>+ Adicionar</b>, com o motivo.",
+  "Vendas em dinheiro e pagamentos de crediário em dinheiro entram sozinhos. Para tirar ou pôr dinheiro por outro motivo (sangria, troco trazido de casa), use <b>− Retirar</b> ou <b>+ Adicionar</b>, com o motivo.",
   "<b>Notas e moedas:</b> o app soma e compara com o saldo: <i>Confere</i>, <i>Sobra</i> ou <i>Falta</i>. <b>Salvar contagem</b> guarda uma conferência no meio do dia, e <b>Usar a contagem como saldo</b> acerta o caixa para o total contado.",
   "O Registro do caixa, embaixo, mostra cada entrada e saída."]],
  ["Maquininhas",[
   "Coloque o nome de cada maquininha, a conta que recebe o dinheiro e as taxas de débito, crédito e a taxa adicional (somada às duas).",
   "<b>Usar esta maquininha</b> escolhe qual está em uso agora. As vendas no cartão usam a taxa dela, e a taxa fica gravada na venda mesmo se mudar depois."]],
  ["Backup",[
-  "<b>Salvar backup em arquivo TXT</b> baixa um arquivo com tudo (vendas, gastos, contas, fiados, estoque, caixa). Abre no Bloco de Notas. Façam no fim do dia e mandem o arquivo para vocês mesmos (WhatsApp, e-mail ou Drive).",
+  "<b>Salvar backup em arquivo TXT</b> baixa um arquivo com tudo (vendas, gastos, contas, crediário, estoque, caixa). Abre no Bloco de Notas. Façam no fim do dia e mandem o arquivo para vocês mesmos (WhatsApp, e-mail ou Drive).",
   "<b>Restaurar um backup:</b> escolha o arquivo. <b>Recuperar o que falta</b> (recomendado) traz de volta o que está no backup e sumiu do app, sem apagar nada. <b>Substituir tudo</b> faz o app voltar a ser exatamente o backup em todos os aparelhos, apagando o que foi lançado depois.",
   "Não edite a parte final do arquivo (<i>DADOS PARA RESTAURAR NO APP</i>): é ela que permite restaurar."]],
  ["Dispositivos e senha",[

@@ -51,6 +51,11 @@ with sync_playwright() as p:
     J("ir('registro')"); t = A.inner_text("#rlista")
     assert "Ton (Nubank), taxa 3,7%" in t and "Líquido R$ 38,52" in t and "−R$ 1,88" in t, t
     ok("Registro mostra a maquininha, a taxa e o líquido do recebimento; taxas do dia = R$ 1,88")
+    # o nome na tela é Crediário (os dados continuam "Fiado")
+    J("criaFiado(PESSOAS.find(p=>p.nome==='Celio'),'pastel',500,chaveDia(new Date()),'');ir('registro')")
+    assert "Crediário - Celio" in A.inner_text("#rlista") and "Fiado - Celio" not in A.inner_text("#rlista")
+    menu = J("MENU.map(m=>m[1])"); assert "Crediário" in menu and "Fiados" not in menu
+    ok("na tela aparece Crediário no Registro e no menu")
 
     # segundo aparelho recebe o pagamento com a maquininha; apagar a linha não quebra nada
     B = entrar(b, "Funcionaria"); sync(A, B)
@@ -129,7 +134,7 @@ with sync_playwright() as p:
        DESP.push({id:'w1',ts:Date.now()-3000,dia:k(0),pid:'p-fritos',nome:'Fritos',sub:'',qtd:1,unit:200,valor:200,motivo:'caiu'});guardar('mm_desp',DESP)""")
     r = J("relatorio('dia',chaveDia(new Date()))")
     # vendas do dia: 1700 + 1500 + recebimentos 4000 + 2000 + 1000 (dinheiro) = 10200
-    assert r["c"]["bt"] == 10200 and r["nVendas"] == 2 and r["ticket"] == 1600 and r["c"]["fi"] == 10000 + 500, r["c"]
+    assert r["c"]["bt"] == 10200 and r["nVendas"] == 2 and r["ticket"] == 1600 and r["c"]["fi"] == 10000 + 500 + 500, r["c"]
     assert r["formas"]["Dinheiro"]["total"] == 2700 and r["formas"]["Pix"]["total"] == 1500 and r["formas"]["Cartão Crédito"]["taxa"] == 148
     assert dict(r["produtos"]) == {"Fritos": 6, "Lata": 1}, r["produtos"]  # consumo pessoal não conta
     assert r["gastos"]["empresa"] == 5000 and r["gastos"]["pessoal"] == 1000 and r["dp"] == 200

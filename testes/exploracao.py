@@ -41,7 +41,7 @@ with sync_playwright() as p:
 
     # 2) apagar a pessoa enquanto o outro está cobrando
     J(A, "PESSOAS.push({id:novoIdP('Joao'),nome:'Joao',compras:[],pagos:[]});guardar('mm_pessoas',PESSOAS)"); sync(A, B)
-    J(B, "ir('catalogo');cart={0:1};extras=[];abrir()"); B.locator("[data-met='Fiado']").click(); B.locator("#fpl [data-p]", has_text="Joao").click()
+    J(B, "ir('catalogo');cart={0:1};extras=[];abrir()"); assert B.inner_text("[data-met='Fiado']") == "Crediário"; B.locator("[data-met='Fiado']").click(); assert "Crediário de quem?" in B.inner_text("body"); B.locator("#fpl [data-p]", has_text="Joao").click()
     J(A, "apagaPessoa(PESSOAS.find(p=>p.nome==='Joao'))"); sync(A, B)
     B.click("#fin"); B.wait_for_timeout(200)
     assert not B.erros, B.erros
