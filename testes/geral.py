@@ -44,6 +44,9 @@ REGRAS = r"""(()=>{const e=[],h=lerHist();
   // 4. a venda de cada produto: o texto bate com os itens gravados (índice do produto certo)
   h.forEach(x=>{if(!x.it||x.recebidoFiado)return;const nomes=String(x.desc).split(', ').map(t=>/^(\d+) (.+)$/.exec(t)).filter(m=>m&&!/R\$/.test(m[2])).map(m=>m[2]+'='+m[1]).sort().join();
     const pelos=Object.entries(deNomes(x.itn,x.it)).map(([i,q])=>(PRODUTOS[i]?PRODUTOS[i][0]:'?')+'='+q).sort().join();if(nomes!==pelos)e.push('itens da venda apontam outro produto: '+x.desc+' -> '+pelos)});
+  // 4a. gasto: o dia bate com a data e hora escolhidas
+  GASTOS.forEach(g=>{if(g.dia!==chaveDia(new Date(quandoG(g))))e.push('gasto com dia errado: '+g.local)});
+  if(new Set(GASTOS.map(g=>g.ts)).size!==GASTOS.length)e.push('gasto repetido');
   // 4b. contas pagas: cada pagamento tem o gasto e vice-versa; nenhuma conta paga duas vezes
   PAGAS.forEach(x=>{if(!GASTOS.some(g=>g.pid===x.pid))e.push('conta paga sem gasto: '+x.nome)});
   GASTOS.forEach(g=>{if(g.pid&&!PAGAS.some(x=>x.pid===g.pid)&&!/paga também/.test(g.local))e.push('gasto de conta sem pagamento: '+g.local)});
@@ -97,9 +100,9 @@ with sync_playwright() as p:
         elif a == "apaga":
             J("(()=>{const n=lerHist().length;if(n)apagarVenda(Math.floor(Math.random()*n))})()")
         elif a == "gasto":
-            J("GASTOS.push({ts:Date.now()+Math.floor(Math.random()*999),dia:chaveDia(new Date()),valor:Math.floor(Math.random()*5000)+100,local:['Mercado','mercado','Gás','Luz'][Math.floor(Math.random()*4)],tipo:['empresa','pessoal',undefined][Math.floor(Math.random()*3)]});guardar('mm_gastos',GASTOS)")
+            J("novoGasto(Math.floor(Math.random()*5000)+100,['Mercado','mercado','Gás','Luz'][Math.floor(Math.random()*4)],['empresa','pessoal',undefined][Math.floor(Math.random()*3)],Math.random()<0.5?Date.now():Date.now()-Math.floor(Math.random()*20*864e5))")
         elif a == "edita_gasto":
-            J("if(GASTOS.length){const g=GASTOS[0];Object.assign(g,{valor:777,ed:Date.now()});if(g.pid){const x=PAGAS.find(y=>y.pid===g.pid);if(x){x.valor=777;guardar('mm_pagas',PAGAS)}}guardar('mm_gastos',GASTOS)}")  # como o Editar
+            J("if(GASTOS.length){const g=GASTOS[Math.floor(Math.random()*GASTOS.length)];editaGasto(g,777,g.local,g.tipo,Math.random()<0.5?undefined:Date.now()-Math.floor(Math.random()*20*864e5))}")  # como o Editar
         elif a == "apaga_gasto":
             J("if(GASTOS.length){const rm=GASTOS.splice(Math.floor(Math.random()*GASTOS.length),1)[0];if(rm.pid){PAGAS=PAGAS.filter(x=>x.pid!==rm.pid);guardar('mm_pagas',PAGAS)}guardar('mm_gastos',GASTOS)}")  # como o botão Remover
         elif a == "conta" and not pg.offline:  # pela tela, como a dona faz
@@ -147,6 +150,7 @@ with sync_playwright() as p:
     for rodada in range(RODADAS):
         for _ in range(random.randint(15, 30)):
             pg = random.choice(AP); a = acao(pg); contagem[a] = contagem.get(a, 0) + 1
+            if a in ("paga", "apaga", "renomeia", "edita_fiado", "fiado", "pessoa", "offline", "online"): LOG.append(f"{pg.nome}:{a}{' (off)' if pg.offline else ''} pagos={pg.evaluate('JSON.stringify(PESSOAS.map(p=>[p.nome,p.pagos.map(x=>x.ts%100000)]))')} rec={pg.evaluate('JSON.stringify(lerHist().filter(x=>x.recebidoFiado).map(x=>[x.pessoa,x.ref.slice(-5)]))')}")
             if a in ("conta", "desfaz_conta", "apaga_gasto", "edita_gasto") or a in ("offline", "online"): LOG.append(f"{pg.nome}:{a}{' (off)' if pg.offline else ''} pagas={pg.evaluate('JSON.stringify(PAGAS.map(x=>x.pid+x.mes))')} gpid={pg.evaluate('JSON.stringify(GASTOS.filter(g=>g.pid).map(g=>g.pid))')}")
             if random.random() < 0.3: LOG.append(f"sync {pg.nome}")
             if LOG and LOG[-1] == f"sync {pg.nome}": sync(pg)
@@ -157,7 +161,7 @@ with sync_playwright() as p:
         for pg in AP:
             for e in pg.evaluate(REGRAS):
                 chk(False, f"rodada {rodada} {pg.nome}: {e}")
-                if "conta" in e and not getattr(pg, "mostrou", False): pg.mostrou = True; print("\n".join(LOG[-40:]))
+                if not getattr(pg, "mostrou", False): pg.mostrou = True; print("\n".join(LOG[-40:]))
         ea, eb = A.evaluate(ESTADO), B.evaluate(ESTADO)
         if ea != eb:
             da, db = json.loads(ea), json.loads(eb)

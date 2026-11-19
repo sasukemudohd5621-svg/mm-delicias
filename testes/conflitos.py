@@ -1,6 +1,7 @@
 """Conflitos entre os dois aparelhos:
 - produtos cadastrados ao mesmo tempo (vendas, mesas, apagar venda e pedido continuam no produto certo);
-- a mesma conta paga nos dois aparelhos; pagamento desfeito num enquanto o outro edita o gasto.
+- a mesma conta paga nos dois aparelhos; pagamento desfeito num enquanto o outro edita o gasto;
+- recebimento/venda do crediário apagados num aparelho enquanto o outro renomeia a pessoa.
 Uso: python testes/conflitos.py http://localhost:5058"""
 import sys
 from playwright.sync_api import sync_playwright
@@ -58,6 +59,18 @@ with sync_playwright() as p:
     for pg in (A, B):
         assert pg.evaluate("PAGAS.length") == 0 and pg.evaluate("GASTOS.filter(g=>g.pid).length") == 0, pg.evaluate("JSON.stringify([PAGAS,GASTOS])")
     ok("pagamento desfeito num aparelho e gasto editado no outro: vira gasto comum e a conta fica em aberto")
+    # A apaga um recebimento e uma venda do crediário enquanto B (sem internet) renomeia a pessoa
+    A.evaluate("PESSOAS=[{id:'celio',nome:'Celio',compras:[],pagos:[]}];guardar('mm_pessoas',PESSOAS);salvarHist([]);criaFiado(PESSOAS[0],'pastel',3000,chaveDia(new Date()),'');criaPagamento(PESSOAS[0],1000,'Dinheiro')")
+    sync(A, B); cx = A.evaluate("saldoCaixa()")
+    B.context.set_offline(True)
+    A.evaluate("apagarVenda(lerHist().findIndex(x=>x.recebidoFiado));apagarVenda(lerHist().findIndex(x=>ehFiado(x)))"); sync(A)
+    B.evaluate("renomeiaPessoa(PESSOAS[0],'Celio Prefeitura')")
+    B.context.set_offline(False); sync(A, B); sync(A, B)
+    for pg in (A, B):
+        assert pg.evaluate("lerHist().filter(x=>x.recebidoFiado||ehFiado(x)).length") == 0, pg.evaluate("JSON.stringify(lerHist())")
+        assert pg.evaluate("PESSOAS[0].nome") == "Celio Prefeitura" and pg.evaluate("saldo(PESSOAS[0])") == 0
+        assert pg.evaluate("saldoCaixa()") == cx - 1000
+    ok("venda e recebimento apagados num aparelho enquanto o outro renomeia: não voltam; nome novo fica")
     assert not A.erros and not B.erros, (A.erros, B.erros)
     b.close()
 print("PASSOU")

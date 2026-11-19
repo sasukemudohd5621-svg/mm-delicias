@@ -196,6 +196,22 @@ header .b5{width:22px;height:19px;right:112px;top:40px;color:#e8438f;animation-d
 @keyframes vagar{0%,100%{transform:translate(0,0) rotate(-6deg)}50%{transform:translate(-12px,-9px) rotate(9deg)}}
 @media (prefers-reduced-motion:reduce){.sun,.bf,.bf use{animation:none}}
 .hero .hi,.hero h2,.hsub{color:var(--ink)}
+/* Sol e Lua: o dia vai virando noite no canto direito */
+.hero{background:radial-gradient(circle at 104% 108%,#241f5c 0,#4a33a8 58px,rgba(122,92,255,.55) 92px,rgba(255,122,107,0) 150px),linear-gradient(150deg,var(--sol1),var(--sol2) 62%,#ff7a6b)}
+header{background:radial-gradient(circle at 102% 50%,#241f5c 0,#4a33a8 44px,rgba(122,92,255,.5) 78px,rgba(255,122,107,0) 130px),linear-gradient(135deg,var(--sol1),var(--sol2))}
+.lua{position:absolute;color:#fff3c4;pointer-events:none;filter:drop-shadow(0 0 10px rgba(255,243,196,.55));animation:flutua 7s ease-in-out infinite}
+.hero .lua{width:48px;height:48px;right:12px;bottom:10px}
+header .lua{width:40px;height:40px;right:12px;top:50%;margin-top:-20px}
+.hero .sun{width:124px;height:124px;right:-48px;top:-58px}
+header .sun{right:44px;top:-50px}
+.estr{position:absolute;color:#fff8d6;pointer-events:none;animation:pisca 2.6s ease-in-out infinite}
+.hero .e1{width:10px;height:10px;right:70px;bottom:16px}.hero .e2{width:7px;height:7px;right:8px;bottom:64px;animation-delay:-1s}.hero .e3{width:6px;height:6px;right:66px;bottom:50px;animation-delay:-1.8s}
+header .e1{width:8px;height:8px;right:58px;top:14px}.header .e2,header .e2{width:6px;height:6px;right:6px;top:8px;animation-delay:-1s}header .e3{width:5px;height:5px;right:50px;bottom:10px;animation-delay:-1.8s}
+header .b4{right:96px;top:14px}header .b5{right:150px;top:36px}
+.hero .b1{width:26px;height:23px;right:66px;top:64px}.hero .b2{width:18px;height:16px;right:128px;bottom:4px;top:auto}.hero .b3{width:24px;height:21px;right:96px;top:8px}
+@keyframes flutua{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-4px) rotate(3deg)}}
+@keyframes pisca{0%,100%{opacity:.25;transform:scale(.7)}50%{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.lua,.estr{animation:none}}
 .vazio::before{content:"";display:block;width:46px;height:40px;margin:0 auto 8px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 56'%3E%3Cpath fill='%237a5cff' d='M32 28C28 10 10 2 4 10c-5 8 3 20 16 22-8 2-12 8-8 14 5 7 17 4 20-12zM32 28c4-18 22-26 28-18 5 8-3 20-16 22 8 2 12 8 8 14-5 7-17 4-20-12z'/%3E%3Cpath fill='%23ffb81f' d='M17 13a3.5 3.5 0 1 0 .1 0zM47 13a3.5 3.5 0 1 0 .1 0z'/%3E%3Crect x='30.5' y='16' width='3' height='28' rx='1.5' fill='%232a2140'/%3E%3C/svg%3E") center/contain no-repeat}
 .estw{border-bottom:1px dashed var(--line)}.estw:last-child{border-bottom:0}.estw .est{border-bottom:0}
 .tot{min-width:70px;text-align:center;font-size:14px;color:var(--muted)}.tot b{display:block;font-size:20px;color:var(--text)}
@@ -251,12 +267,14 @@ header h1,header .hoje{padding-right:84px}
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="sol" viewBox="0 0 120 120"><g stroke="currentColor" stroke-width="6" stroke-linecap="round"><line x1="60" y1="12" x2="60" y2="26" transform="rotate(0 60 60)"/><line x1="60" y1="12" x2="60" y2="26" transform="rotate(30 60 60)"/><line x1="60" y1="12" x2="60" y2="26" transform="rotate(60 60 60)"/><line x1="60" y1="12" x2="60" y2="26" transform="rotate(90 60 60)"/><line x1="60" y1="12" x2="60" y2="26" transform="rotate(120 60 60)"/><line x1="60" y1="12" x2="60" y2="26" transform="rotate(150 60 60)"/><line x1="60" y1="12" x2="60" y2="26" transform="rotate(180 60 60)"/><line x1="60" y1="12" x2="60" y2="26" transform="rotate(210 60 60)"/><line x1="60" y1="12" x2="60" y2="26" transform="rotate(240 60 60)"/><line x1="60" y1="12" x2="60" y2="26" transform="rotate(270 60 60)"/><line x1="60" y1="12" x2="60" y2="26" transform="rotate(300 60 60)"/><line x1="60" y1="12" x2="60" y2="26" transform="rotate(330 60 60)"/></g><circle cx="60" cy="60" r="28" fill="currentColor"/></symbol>
+<symbol id="lua" viewBox="0 0 100 100"><path fill="currentColor" d="M64 8a44 44 0 1 0 28 70A38 38 0 0 1 64 8z"/><circle cx="40" cy="58" r="5" fill="#000" opacity=".07"/><circle cx="52" cy="78" r="3.5" fill="#000" opacity=".07"/><circle cx="30" cy="36" r="3" fill="#000" opacity=".07"/></symbol>
+<symbol id="estrela" viewBox="0 0 20 20"><path fill="currentColor" d="M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z"/></symbol>
 <symbol id="bf" viewBox="0 0 64 56"><path fill="currentColor" d="M32 28C28 10 10 2 4 10c-5 8 3 20 16 22-8 2-12 8-8 14 5 7 17 4 20-12zM32 28c4-18 22-26 28-18 5 8-3 20-16 22 8 2 12 8 8 14-5 7-17 4-20-12z"/><circle cx="17" cy="16" r="3.5" fill="#fff" opacity=".55"/><circle cx="47" cy="16" r="3.5" fill="#fff" opacity=".55"/><rect x="30.5" y="16" width="3" height="28" rx="1.5" fill="#2a2140"/><path d="M31 17C29 11 26 8 23 7M33 17C35 11 38 8 41 7" stroke="#2a2140" fill="none" stroke-width="1.4" stroke-linecap="round"/></symbol>
 </defs></svg>
 <div class="wrap">
   <div class="avisoapp" id="avisoesp" hidden style="background:var(--bad);color:var(--bg)"><span>Espaço do celular cheio: algo não foi salvo neste aparelho. O que já foi sincronizado está seguro no servidor. Faça um backup e avise o suporte.</span></div>
   <div class="avisoapp" id="avisoapp" hidden><span id="avisotxt"></span><button class="go" id="atualizarapp">Atualizar agora</button></div>
-  <header><svg class="sun"><use href="#sol"/></svg><svg class="bf b4" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b5" viewBox="0 0 64 56"><use href="#bf"/></svg>
+  <header><svg class="sun"><use href="#sol"/></svg><svg class="lua"><use href="#lua"/></svg><svg class="estr e1"><use href="#estrela"/></svg><svg class="estr e2"><use href="#estrela"/></svg><svg class="estr e3"><use href="#estrela"/></svg><svg class="bf b4" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b5" viewBox="0 0 64 56"><use href="#bf"/></svg>
     <h1>M&amp;M Delícias</h1>
     <div class="hoje" id="hoje"></div>
   </header>
@@ -280,7 +298,7 @@ header h1,header .hoje{padding-right:84px}
 </div></div>
 
 <div class="login" id="login"><div class="lbox">
-  <div class="hero"><svg class="sun"><use href="#sol"/></svg><svg class="bf b1" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b2" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b3" viewBox="0 0 64 56"><use href="#bf"/></svg><div class="hi">Bem-vindo ao</div><h2>M&amp;M Delícias</h2><div class="hsub">Entre com a senha para continuar.</div></div>
+  <div class="hero"><svg class="sun"><use href="#sol"/></svg><svg class="lua"><use href="#lua"/></svg><svg class="estr e1"><use href="#estrela"/></svg><svg class="estr e2"><use href="#estrela"/></svg><svg class="estr e3"><use href="#estrela"/></svg><svg class="bf b1" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b2" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b3" viewBox="0 0 64 56"><use href="#bf"/></svg><div class="hi">Bem-vindo ao</div><h2>M&amp;M Delícias</h2><div class="hsub">Entre com a senha para continuar.</div></div>
   <label>Senha<div class="pw"><input id="lsenha" type="password" autocomplete="current-password"><button type="button" id="lver" aria-label="Mostrar senha">Mostrar</button></div></label>
   <label>Nome deste aparelho (opcional)<input id="lnome" type="text" placeholder="Ex: Celular da Maria" autocomplete="off"></label>
   <label class="chk"><input type="checkbox" id="lmanter"> Manter login neste aparelho</label>
@@ -296,7 +314,7 @@ header h1,header .hoje{padding-right:84px}
 
 <div class="panel" id="menu"><div class="wrap">
   <div class="top"><span></span><button class="back" id="fecharMenu">Fechar</button></div>
-  <div class="hero"><svg class="sun"><use href="#sol"/></svg><svg class="bf b1" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b2" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b3" viewBox="0 0 64 56"><use href="#bf"/></svg><div class="hi">Bem-vindo ao</div><h2>M&amp;M Delícias</h2><div class="hsub" id="hsub"></div><div class="hsub" id="hver" style="margin-top:2px;opacity:.75"></div></div>
+  <div class="hero"><svg class="sun"><use href="#sol"/></svg><svg class="lua"><use href="#lua"/></svg><svg class="estr e1"><use href="#estrela"/></svg><svg class="estr e2"><use href="#estrela"/></svg><svg class="estr e3"><use href="#estrela"/></svg><svg class="bf b1" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b2" viewBox="0 0 64 56"><use href="#bf"/></svg><svg class="bf b3" viewBox="0 0 64 56"><use href="#bf"/></svg><div class="hi">Bem-vindo ao</div><h2>M&amp;M Delícias</h2><div class="hsub" id="hsub"></div><div class="hsub" id="hver" style="margin-top:2px;opacity:.75"></div></div>
   <div class="stats" id="menustats"></div>
   <button class="chip" id="instalar" hidden style="margin-top:10px;width:100%">Instalar o aplicativo neste celular</button>
   <button class="go" id="menuatualiza" hidden style="margin-top:10px;width:100%"></button>
@@ -476,7 +494,7 @@ function escolherPessoa(box){
 }
 
 /* Abas */
-function ir(v){regDias=7;cxComp=null;relat=null;editG=null;gTela="lista";pagKey=null;
+function ir(v){regDias=7;cxComp=null;relat=null;editG=null;ultDataG="";gTela="lista";pagKey=null;
   aberta=null;abertaK=null;confirma=null;
   atual=v;$("titulo").textContent=MENU.find(x=>x[0]===v)[1];$("menu").classList.remove("open");
   document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));
@@ -640,7 +658,7 @@ function corpoGastos(r){
     ${r.abertas?`<div class="reg" style="color:var(--bad)">${r.abertas} conta${r.abertas>1?"s":""} em aberto hoje (veja em Contas).</div>`:""}
     <h3>Onde mais gastou</h3><div class="card" style="padding:4px 14px">${r.locais.slice(0,10).map(x=>`<div class="pbar"><span>${esc(x.nome)} <small style="color:var(--muted)">${x.n}x</small></span><b>${fmt(x.total)}</b><i style="width:${Math.max(4,Math.round(x.total/maxL*100))}%"></i></div>`).join("")}</div>
     ${r.tipo!=="dia"&&r.porDia.length?`<h3>Dia a dia</h3><div class="card" style="padding:0 14px">${r.porDia.map(d=>`<div class="rg"><span>${diaCurto(d.dia)}</span><b>${fmt(d.total)}</b><button class="rm" data-rd="${d.dia}" style="color:var(--green)">Ver</button></div>`).join("")}</div>`:""}
-    <h3>Gastos do período</h3><div class="card" style="padding:0 14px">${r.lista.slice(0,40).map(g=>`<div class="rg"><span>${esc(g.local)}${g.tipo?` <em class="tag ${g.tipo}">${TIPO[g.tipo]}</em>`:""}<small>${dhf(g.ts)}</small></span><b>${fmt(g.valor)}</b></div>`).join("")}</div>
+    <h3>Gastos do período</h3><div class="card" style="padding:0 14px">${r.lista.slice(0,40).map(g=>`<div class="rg"><span>${esc(g.local)}${g.tipo?` <em class="tag ${g.tipo}">${TIPO[g.tipo]}</em>`:""}<small>${dhf(quandoG(g))}</small></span><b>${fmt(g.valor)}</b></div>`).join("")}</div>
     ${r.lista.length>40?`<div class="reg">Mostrando 40 de ${r.lista.length}. O arquivo TXT tem todos.</div>`:""}`;
 }
 function corpoFiados(r){
@@ -900,7 +918,7 @@ function apagarVenda(i){
   if(u.it){Object.entries(deNomes(u.itn,u.it)).forEach(([i,q])=>{const p=PRODUTOS[i];if(p){if(subs(p).length)p[5]=Math.max(0,pend(p)-q);else p[2]+=q}});guardar("mm_prod",PRODUTOS)}
   if(/^Fiado/.test(u.metodo)){PESSOAS.forEach(p=>{p.compras=p.compras.filter(c=>c.ts!==u.ts)});guardar("mm_pessoas",PESSOAS)}
   if(u.recebidoFiado){ // desfazer o recebimento: a pessoa volta a dever e o dinheiro sai do caixa
-    const p=PESSOAS.find(q=>q.nome===u.pessoa);
+    const p=PESSOAS.find(q=>u.pid?idP(q)===u.pid:q.nome===u.pessoa); // pelo id: o nome pode ter mudado no outro aparelho
     if(p){const k=p.pagos.findIndex(c=>c.ts===u.pagTs);if(k>=0){p.pagos.splice(k,1);guardar("mm_pessoas",PESSOAS)}}
     CAIXA=CAIXA.filter(m=>!(m.tipo==="fiado"&&m.ref===u.ref));
   }
@@ -961,42 +979,46 @@ $("limparTudo").onclick=()=>confirmar("Retirar todos os itens do pedido atual?",
 
 /* Gastos */
 let GASTOS=carregar("mm_gastos",[]); // [{ts, dia, valor, local, ed?}]
-let editG=null;
+let editG=null,ultDataG="",gMexeu=false;
 function renderGastos(){
   if(relat&&relat.kind==="gastos"){telaRelatorio($("v-gastos"));return}
   if(gTela==="contas")return renderContas();
   const v=$("v-gastos"),ab=contasAbertas();
   v.innerHTML=`<button class="go full" id="gcontas" style="margin-top:12px${ab?";background:var(--bad);color:var(--bg)":""}">Contas${ab?` (${ab} em aberto)`:""}</button>
-    <div class="form"><input class="full" id="gi" placeholder="Ex: 129 - Mercado" autocomplete="off" value="${editG!==null?esc(precoTxt(GASTOS[editG].valor)+" - "+GASTOS[editG].local):""}"><button class="go full" id="gb">${editG!==null?"Salvar alteração":"Anotar gasto"}</button>${editG!==null?`<button class="chip full" id="gc">Cancelar edição</button>`:""}</div>
+    <div class="form"><input class="full" id="gi" placeholder="Ex: 129 - Mercado" autocomplete="off" value="${editG!==null?esc(precoTxt(GASTOS[editG].valor)+" - "+GASTOS[editG].local):""}">${(()=>{const g=editG!==null?GASTOS[editG]:null,hoje=chaveDia(new Date());return `<label>Data<input id="gdt" type="date" max="${hoje}" value="${g?chaveDia(new Date(quandoG(g))):(ultDataG||hoje)}"></label><label>Hora<input id="gh" type="time" value="${g?hhmm(quandoG(g)):hhmm(Date.now())}"></label>
+      <div class="reg full" id="gdica" style="margin:0">${g?"Mude a data ou a hora para mover o gasto para outro dia.":ultDataG&&ultDataG!==hoje?"Lançando no dia "+ultDataG.split("-").reverse().join("/")+". Para hoje, mude a data.":"Sem mexer na data e na hora, o gasto fica com a hora de agora."}</div>`})()}
+      <button class="go full" id="gb">${editG!==null?"Salvar alteração":"Anotar gasto"}</button>${editG!==null?`<button class="chip full" id="gc">Cancelar edição</button>`:""}</div>
     <div class="reg" id="gmsg"></div><div class="chips"><button class="chip on" id="grel">Relatórios</button></div>${barraFiltro("gastos")}<div id="glista"></div>`;
   const enviar=()=>{
     const m=$("gi").value.match(/^\s*(?:R\$\s*)?(\d[\d.,]*)(?:\s*[-–—:]\s*|\s+)(\S.*?)\s*$/);
     if(!m||reais(m[1])<=0||!/[\p{L}\p{N}]/u.test(m[2])){$("gmsg").textContent="Escreva no formato: 129 - Mercado";return}
-    const val=reais(m[1]),local=m[2];
-    perguntarTipo(`${fmt(val)} - ${local}: este gasto é da empresa ou pessoal?`,tipo=>{
-      const d=new Date();
+    const val=reais(m[1]),local=m[2],dtS=$("gdt").value,hS=$("gh").value;
+    const mexeu=gMexeu||(editG===null&&!!ultDataG&&dtS!==chaveDia(new Date())); // lançando em outro dia, mantém o dia escolhido
+    const q=dataGasto(dtS,hS,mexeu);if(q.erro){$("gmsg").textContent=q.erro;return}
+    const quando=q.ts,outroDia=chaveDia(new Date(quando))!==chaveDia(new Date())?` em ${dhf(quando)}`:"";
+    perguntarTipo(`${fmt(val)} - ${local}${outroDia}: este gasto é da empresa ou pessoal?`,tipo=>{
       if(editG!==null){
-        const g=GASTOS[editG];Object.assign(g,{valor:val,local,tipo,ed:d.getTime()});
-        if(g.pid){const x=PAGAS.find(y=>y.pid===g.pid);if(x){x.valor=val;guardar("mm_pagas",PAGAS)}}
-        editG=null;guardar("mm_gastos",GASTOS);renderGastos();$("gmsg").textContent=`Alterado: ${fmt(val)} - ${local}`;return;
+        const g=GASTOS[editG];editaGasto(g,val,local,tipo,mexeu?quando:undefined);
+        editG=null;gMexeu=false;renderGastos();$("gmsg").textContent=`Alterado: ${fmt(val)} - ${local} (${dhf(quandoG(g))})`;return;
       }
-      GASTOS.push({ts:d.getTime(),dia:chaveDia(d),valor:val,local,tipo});
-      guardar("mm_gastos",GASTOS);renderGastos();
-      $("gmsg").textContent=`Anotado (${TIPO[tipo]}): ${fmt(val)} - ${local}`;
+      novoGasto(val,local,tipo,quando);
+      ultDataG=mexeu?chaveDia(new Date(quando)):"";gMexeu=false;renderGastos();
+      $("gmsg").textContent=`Anotado (${TIPO[tipo]}): ${fmt(val)} - ${local}${outroDia}`;
     });
   };
   $("gb").onclick=enviar;$("gcontas").onclick=()=>{gTela="contas";renderGastos()};
   $("grel").onclick=()=>{relat={kind:"gastos",tipo:"mes",ref:chaveDia(new Date())};renderGastos();window.scrollTo(0,0)};
   $("gi").onkeydown=e=>{if(e.key==="Enter")enviar()};
+  gMexeu=false;["gdt","gh"].forEach(id=>$(id).oninput=()=>{gMexeu=true});
   if(editG!==null)$("gc").onclick=()=>{editG=null;renderGastos()};
   ligaFiltro("gastos",listaGastos);
   listaGastos();
 }
 function listaGastos(){
   const todos=GASTOS.map((g,i)=>({...g,_i:i})),box=$("glista");
-  const l=filtra("gastos",todos,g=>`${g.local} ${g.tipo?TIPO[g.tipo]:""} ${fmt(g.valor)}`,g=>g.valor,g=>g.ts);
+  const l=filtra("gastos",todos,g=>`${g.local} ${g.tipo?TIPO[g.tipo]:""} ${fmt(g.valor)}`,g=>g.valor,g=>quandoG(g));
   if(!l.length){box.innerHTML=`<div class="vazio">${todos.length?"Nada encontrado.":"Nenhum gasto anotado ainda."}</div>`;return}
-  const linha=g=>{const dt=new Date(g.ts);return `<div class="rg"><span>${esc(g.local)}${g.tipo?` <em class="tag ${g.tipo}">${TIPO[g.tipo]}</em>`:""}<small>${dm(dt)}/${dt.getFullYear()} às ${p2(dt.getHours())}:${p2(dt.getMinutes())}${g.ed?" (editado)":""}</small></span><b>${fmt(g.valor)}</b><span class="acoes"><button class="rm" style="color:var(--text)" data-e="${g._i}">Editar</button><button class="rm" data-g="${g._i}">Remover</button></span></div>`};
+  const linha=g=>{const dt=new Date(quandoG(g));return `<div class="rg"><span>${esc(g.local)}${g.tipo?` <em class="tag ${g.tipo}">${TIPO[g.tipo]}</em>`:""}<small>${dm(dt)}/${dt.getFullYear()} às ${p2(dt.getHours())}:${p2(dt.getMinutes())}${g.ed?" (editado)":""}</small></span><b>${fmt(g.valor)}</b><span class="acoes"><button class="rm" style="color:var(--text)" data-e="${g._i}">Editar</button><button class="rm" data-g="${g._i}">Remover</button></span></div>`};
   const soma=x=>{let t=0,e=0,p=0;x.forEach(g=>{t+=g.valor;if(g.tipo==="empresa")e+=g.valor;if(g.tipo==="pessoal")p+=g.valor});return{t,e,p}};
   const sub=s=>s.e||s.p?`<div class="reg" style="margin:0 0 6px">Empresa ${fmt(s.e)} - Pessoal ${fmt(s.p)}</div>`:"";
   if(porData("gastos")){
@@ -1196,7 +1218,7 @@ function textoBackup(){
   sec(`VENDAS (${hist.length})`);
   hist.forEach(x=>L.push(vis(x.linha)+(x.maq?` | ${x.maq}${x.conta?" ("+x.conta+")":""}, taxa ${pct(x.taxa)}%, líquido ${fmt(x.liquido)}`:"")));
   sec(`GASTOS (${GASTOS.length})`);
-  GASTOS.forEach(g=>L.push(`${dhf(g.ts)} | ${g.local} | ${fmt(g.valor)}${g.tipo?" | "+TIPO[g.tipo]:""}`));
+  [...GASTOS].sort((a,b)=>quandoG(a)-quandoG(b)).forEach(g=>L.push(`${dhf(quandoG(g))} | ${g.local} | ${fmt(g.valor)}${g.tipo?" | "+TIPO[g.tipo]:""}`));
   sec(`CONTAS CADASTRADAS (${CONTAS.length})`);
   CONTAS.forEach(c=>L.push(`${c.nome} | ${FREQ[freqDe(c)]}${freqDe(c)==="mensal"?", dia "+c.dia:freqDe(c)==="semanal"?" ("+DIAS[c.dow]+")":""}`));
   sec(`CONTAS PAGAS (${PAGAS.length})`);
@@ -1363,6 +1385,26 @@ async function renderDisp(){
 }
 
 /* ==LOGICA-INICIO== */
+const quandoG=g=>g.em||g.ts; // data e hora do gasto (g.ts fica fixo: é a identidade do gasto na sincronização)
+function dataGasto(dataStr,horaStr,mexeu){ // instante escolhido para o gasto; sem mexer na data/hora, é agora
+  if(!mexeu)return {ts:Date.now()};
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dataStr||""))return {erro:"Escolha a data."};
+  if(dataStr>chaveDia(new Date()))return {erro:"A data não pode ser no futuro."};
+  return {ts:tsMinuto(dataHora(dataStr,horaStr||hhmm(Date.now())))};
+}
+function novoGasto(valor,local,tipo,ts){ // gasto novo; o instante não pode repetir (é a identidade do gasto)
+  let t=ts;while(GASTOS.some(g=>g.ts===t))t++;
+  const g={ts:t,dia:chaveDia(new Date(t)),valor,local,tipo};
+  GASTOS.push(g);GASTOS.sort((a,b)=>quandoG(a)-quandoG(b));guardar("mm_gastos",GASTOS);
+  return g;
+}
+function editaGasto(g,valor,local,tipo,ts){ // muda o gasto; se a data/hora mudou, guarda em "em" e acerta o dia
+  Object.assign(g,{valor,local,tipo,ed:Date.now()});
+  if(ts!==undefined&&ts!==quandoG(g)){if(ts===g.ts)delete g.em;else g.em=ts;g.dia=chaveDia(new Date(ts))}
+  if(g.pid){const x=PAGAS.find(y=>y.pid===g.pid);if(x){x.valor=valor;guardar("mm_pagas",PAGAS)}}
+  GASTOS.sort((a,b)=>quandoG(a)-quandoG(b));guardar("mm_gastos",GASTOS);
+  return g;
+}
 // Itens guardados pelo NOME do produto: a posição na lista muda quando dois aparelhos cadastram produtos ao mesmo tempo
 const porNome=c=>{const r={};Object.entries(c||{}).forEach(([i,q])=>{if(PRODUTOS[i])r[PRODUTOS[i][0]]=(r[PRODUTOS[i][0]]||0)+q});return r};
 function deNomes(cn,velho){ // {nome:qtd} -> {posição atual:qtd}; sem nomes, usa as posições antigas
@@ -1503,6 +1545,17 @@ function migraRecebidos(){ // pagamentos antigos (de antes desta regra) ganham a
     h.push(entradaRecebido(p,pg.valor,pg.forma,ts,pg.ts,pg));mudou=true;
   }));
   if(mudou){h.sort((a,b)=>(a.ts||0)-(b.ts||0));salvarHist(h)}
+}
+function limpaOrfaos(){ // um aparelho apagou a venda/recebimento enquanto o outro renomeava a pessoa: a linha voltou sozinha. Tira de novo.
+  const h=lerHist(),pessoa=x=>PESSOAS.find(p=>x.pid?idP(p)===x.pid:false);let tirou=0;
+  const fica=h.filter(x=>{
+    const p=pessoa(x);if(!p)return true; // pessoa apagada: as vendas do caixa continuam no Registro (como sempre)
+    if(x.recebidoFiado&&!p.pagos.some(c=>idP(p)+":"+c.ts===x.ref)){tirou++;CAIXA=CAIXA.filter(m=>!(m.tipo==="fiado"&&m.ref===x.ref));return false}
+    if(ehFiado(x)&&!p.compras.some(c=>c.ts===x.ts)){tirou++;return false}
+    return true;
+  });
+  if(tirou){salvarHist(fica);guardar("mm_caixa",CAIXA)}
+  return tirou;
 }
 const daPessoa=(x,p)=>x.pid?x.pid===idP(p):(x.metodo==="Fiado - "+p.nome||x.pessoa===p.nome); // venda/recebimento desta pessoa
 function nomeNoRegistro(x,nome){ // troca o nome da pessoa nos textos de uma linha do Registro
@@ -1704,7 +1757,7 @@ function relatorioGastos(tipo,ref){
     media:nd?Math.round(total/nd):0,anterior:totAnt,
     locais:Object.values(locais).sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome)),
     porDia:Object.keys(dias).sort().map(k=>({dia:k,total:dias[k]})),
-    lista:[...gs].sort((a,b)=>b.ts-a.ts),vazio:!gs.length};
+    lista:[...gs].sort((a,b)=>quandoG(b)-quandoG(a)),vazio:!gs.length};
 }
 function relatorioFiados(tipo,ref){
   const {ini,fim}=periodo(tipo,ref),noP=ts=>{const k=chaveDia(new Date(ts));return k>=ini&&k<=fim};
@@ -1733,7 +1786,7 @@ function textoRelGastos(r){
   ln("Período anterior",fmt(r.anterior));
   if(r.locais.length){sec("ONDE MAIS GASTOU");r.locais.forEach(x=>L.push(`${x.nome} (${x.n}x) | ${fmt(x.total)}`))}
   if(r.tipo!=="dia"&&r.porDia.length){sec("DIA A DIA");r.porDia.forEach(d=>L.push(`${d.dia.split("-").reverse().join("/")} | ${fmt(d.total)}`))}
-  if(r.lista.length){sec("TODOS OS GASTOS");r.lista.forEach(g=>L.push(`${dhf(g.ts)} | ${g.local} | ${fmt(g.valor)}${g.tipo?" | "+TIPO[g.tipo]:""}`))}
+  if(r.lista.length){sec("TODOS OS GASTOS");r.lista.forEach(g=>L.push(`${dhf(quandoG(g))} | ${g.local} | ${fmt(g.valor)}${g.tipo?" | "+TIPO[g.tipo]:""}`))}
   return L.join("\r\n");
 }
 function textoRelFiados(r){
@@ -1927,7 +1980,7 @@ function hidratar(s){
   if(Object.keys(s.produtos).length)PRODUTOS=Object.values(s.produtos).sort((a,b)=>(a.ord-b.ord)||String(a.nome).localeCompare(b.nome)).map(d=>[d.nome,d.preco,d.estoque,d.ativo,(d.subs||[]).map(x=>{const c=(d.custosSub||{})[x.nome]||x.custo;const y={nome:x.nome,qtd:x.qtd};if(c>0)y.custo=c;return y}),d.pend||0,d.ord,d.custo||0]);
   if(Object.keys(cart).length){const c=deNomes(cartN);if(JSON.stringify(c)!==JSON.stringify(cart)){cart=c;setTimeout(()=>{renderGrid();renderBar()},0)}}
   const h=Object.values(s.vendas).sort((a,b)=>(a.ts||0)-(b.ts||0));
-  GASTOS=Object.values(s.gastos).sort((a,b)=>a.ts-b.ts);
+  GASTOS=Object.values(s.gastos).sort((a,b)=>quandoG(a)-quandoG(b));
   const ps={};
   function recriaPessoa(id,hist,ps){ // nome tirado do Registro (venda ou recebimento com o mesmo identificador)
     const x=hist.find(v=>v.pid===id);
@@ -1956,7 +2009,7 @@ function hidratar(s){
   gravaLocal("mm_prod",PRODUTOS);gravaLocal("mm_vendas",h);gravaLocal("mm_gastos",GASTOS);gravaLocal("mm_pessoas",PESSOAS);
   gravaLocal("mm_contas",CONTAS);gravaLocal("mm_pagas",PAGAS);gravaLocal("mm_maq",MAQ);gravaLocal("mm_mesas",mesas);
   gravaLocal("mm_caixa",CAIXA);gravaLocal("mm_contagens",CONTAGENS);gravaLocal("mm_desp",DESP);
-  migraRecebidos();corrigeNomesFiado();
+  migraRecebidos();corrigeNomesFiado();limpaOrfaos();
 }
 function aplica(store,regs){regs.forEach(x=>{if(x.dados===null)delete store[x.col][x.id];else store[x.col][x.id]=x.dados})}
 function diff(a,b){ // o que mudou para ir do estado a até o estado b
@@ -2202,8 +2255,9 @@ const TUTORIAL=[
   "<b>Sobra</b> é o líquido recebido menos os gastos da empresa. O relatório do dia também mostra o Caixa: como começou, o que entrou e saiu, e se sobrou ou faltou no fim.",
   "<b>Baixar (TXT)</b> salva o relatório num arquivo. <b>Compartilhar</b> (ou <b>Copiar</b>) manda o texto para o WhatsApp ou outro app."]],
  ["Gastos e contas",[
-  "Escreva no formato <i>129 - Mercado</i> e toque em <b>Anotar gasto</b>. O app pergunta se é <b>Gasto da empresa</b> ou <b>Gasto pessoal</b> e guarda a data e a hora.",
-  "Cada gasto pode ser editado (<b>Editar</b>) ou apagado (<b>Remover</b>).",
+  "Escreva no formato <i>129 - Mercado</i> (ou <i>13,49 mercado</i>) e toque em <b>Anotar gasto</b>. O app pergunta se é <b>Gasto da empresa</b> ou <b>Gasto pessoal</b>.",
+  "<b>Data e Hora:</b> sem mexer, o gasto fica com a data e a hora de agora. Para um gasto de outro dia (por exemplo, do caderno), toque na <b>Data</b> e na <b>Hora</b> e escolha. Os próximos gastos continuam naquele dia até você mudar a data de volta para hoje. Data no futuro não é aceita.",
+  "Cada gasto pode ser editado (<b>Editar</b>): dá para mudar o valor, o lugar, a data e a hora. Para tirar um gasto, use <b>Remover</b>.",
   "<b>Contas:</b> toque no botão Contas. Cadastre a conta com nome e frequência: <b>Mensal</b> (dia do mês), <b>Semanal</b> (dia da semana) ou <b>Diária</b>. Ela aparece sozinha a cada período.",
   "Em cada conta: <b>Pago? Sim</b> pede o valor, registra a conta como paga e já lança o gasto. <b>Não</b> deixa a conta vermelha até ser paga. Conta que passa do dia sem pagar também fica vermelha e continua aparecendo.",
   "<b>Excluir conta</b> faz ela parar de aparecer; o que já foi pago continua no histórico."]],
@@ -2270,7 +2324,7 @@ $("instalar").onclick=async()=>{if(!promptInstalar)return;promptInstalar.prompt(
 }
 if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("/sw.js").catch(()=>{});
 
-migraRecebidos();corrigeNomesFiado();
+migraRecebidos();corrigeNomesFiado();limpaOrfaos();
 {const pd=carregar("mm_pedido",null); // pedido que estava sendo montado quando o app fechou
  if(pd){Object.keys(pd.cart||{}).forEach(i=>{if(PRODUTOS[i]&&PRODUTOS[i][3])cart[i]=pd.cart[i]});extras=Array.isArray(pd.extras)?pd.extras:[]}}
 carregaMeta();

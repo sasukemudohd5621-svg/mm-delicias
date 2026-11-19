@@ -1,6 +1,19 @@
 {
   "notas": [
     {
+      "versao": "3.3.0",
+      "data": "2026-11-19",
+      "titulo": "Gastos com data e hora, e o Sol e a Lua no topo",
+      "itens": [
+        "Gastos: novos campos Data e Hora. Sem mexer, fica a data e a hora de agora; tocando neles dá para lançar um gasto de outro dia, igual no crediário",
+        "Gastos: lançando em outro dia, os próximos gastos continuam naquele dia até mudar a data de volta para hoje",
+        "Gastos: ao editar, dá para mudar também a data e a hora. Listas, relatórios e backup usam a data escolhida",
+        "Visual: o topo agora tem o Sol e a Lua com borboletas e estrelas, do dia para a noite",
+        "Corrigido: se um celular apagava uma venda ou um recebimento do crediário enquanto o outro renomeava a mesma pessoa, a linha apagada voltava sozinha para o Registro (e o recebimento entrava de novo no total). Agora ela não volta",
+        "Tutorial atualizado"
+      ]
+    },
+    {
       "versao": "3.2.2",
       "data": "2026-11-11",
       "titulo": "Fiado agora se chama Crediário",
