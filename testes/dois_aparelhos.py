@@ -1,5 +1,5 @@
 """Dois aparelhos (dono e funcionária) no Chrome, repetindo os casos que acharam bugs na 3.1.0.
-Uso: python testes/dois_aparelhos.py http://localhost:5058   (servidor em modo de teste, senha *********)"""
+Uso: python testes/dois_aparelhos.py http://localhost:5058   (servidor em modo de teste, senha senha-de-teste)"""
 import sys
 from playwright.sync_api import sync_playwright
 URL = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5000").rstrip("/") + "/"
@@ -12,7 +12,7 @@ def entrar(b, nome):
     ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     pg = ctx.new_page(); pg.erros = []
     pg.on("pageerror", lambda e: pg.erros.append(str(e)))
-    pg.goto(URL); pg.fill("#lsenha", "*********"); pg.fill("#lnome", nome); pg.check("#lmanter"); pg.click("#lentrar"); pg.wait_for_timeout(1500)
+    pg.goto(URL); pg.fill("#lsenha", "senha-de-teste"); pg.fill("#lnome", nome); pg.check("#lmanter"); pg.click("#lentrar"); pg.wait_for_timeout(1500)
     return pg
 
 

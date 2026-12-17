@@ -6,14 +6,14 @@ import unittest
 _dir = tempfile.mkdtemp()
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{_dir}/teste_sync.db")
 os.environ.setdefault("AMBIENTE", "dev")
-os.environ.setdefault("SENHA_INICIAL", "*********")
+os.environ.setdefault("SENHA_INICIAL", "senha-de-teste")
 
 import app as servidor  # noqa: E402
 
 
 def logar(ip="1.1.1.1"):
     c = servidor.app.test_client()
-    r = c.post("/api/login", json={"senha": "*********", "manter": False}, headers={"X-Forwarded-For": ip})
+    r = c.post("/api/login", json={"senha": "senha-de-teste", "manter": False}, headers={"X-Forwarded-For": ip})
     assert r.status_code == 200, r.get_json()
     return c
 
@@ -41,7 +41,7 @@ class TesteSync(unittest.TestCase):
         with servidor.app.app_context():
             servidor.executa("DELETE FROM registros")
             servidor.executa("DELETE FROM tentativas")
-            servidor.cfg_set("senha_hash", servidor.hash_senha("*********"))  # outros testes trocam a senha
+            servidor.cfg_set("senha_hash", servidor.hash_senha("senha-de-teste"))  # outros testes trocam a senha
 
     def test_exige_login(self):
         c = servidor.app.test_client()
@@ -173,7 +173,7 @@ class TesteNovasColecoes(unittest.TestCase):
         with servidor.app.app_context():
             servidor.executa("DELETE FROM registros")
             servidor.executa("DELETE FROM tentativas")
-            servidor.cfg_set("senha_hash", servidor.hash_senha("*********"))  # outros testes trocam a senha
+            servidor.cfg_set("senha_hash", servidor.hash_senha("senha-de-teste"))  # outros testes trocam a senha
 
     def test_caixa_contagens_e_desperdicios_sincronizam(self):
         a, b = logar(), logar("3.3.3.3")
@@ -196,7 +196,7 @@ class TesteSubdivisoes(unittest.TestCase):
         with servidor.app.app_context():
             servidor.executa("DELETE FROM registros")
             servidor.executa("DELETE FROM tentativas")
-            servidor.cfg_set("senha_hash", servidor.hash_senha("*********"))
+            servidor.cfg_set("senha_hash", servidor.hash_senha("senha-de-teste"))
 
     def test_custo_da_subdivisao_sobrevive_a_vendas_simultaneas(self):
         # o app manda o custo de cada subdivisão no campo custosSub do produto

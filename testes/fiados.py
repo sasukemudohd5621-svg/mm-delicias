@@ -7,7 +7,7 @@ def ok(m): print("OK -", m)
 def entrar(b, nome, manter=True):
     ctx = b.new_context(viewport={"width": 390, "height": 844}); pg = ctx.new_page(); pg.erros = []; pg.ctx = ctx
     pg.on("pageerror", lambda e: pg.erros.append(str(e)))
-    pg.goto(URL); pg.fill("#lsenha", "*********"); pg.fill("#lnome", nome)
+    pg.goto(URL); pg.fill("#lsenha", "senha-de-teste"); pg.fill("#lnome", nome)
     if manter: pg.check("#lmanter")
     pg.click("#lentrar"); pg.wait_for_timeout(1500)
     if pg.is_visible("#modalSync"): pg.locator("#sbtns button").first.click(); pg.wait_for_timeout(800)

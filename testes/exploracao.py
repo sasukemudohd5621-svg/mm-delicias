@@ -8,7 +8,7 @@ def entrar(b, nome):
     ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     pg = ctx.new_page(); pg.erros = []; pg.ctx = ctx
     pg.on("pageerror", lambda e: pg.erros.append(str(e)))
-    pg.goto(URL); pg.fill("#lsenha", "*********"); pg.fill("#lnome", nome); pg.check("#lmanter"); pg.click("#lentrar"); pg.wait_for_timeout(1500)
+    pg.goto(URL); pg.fill("#lsenha", "senha-de-teste"); pg.fill("#lnome", nome); pg.check("#lmanter"); pg.click("#lentrar"); pg.wait_for_timeout(1500)
     return pg
 def sync(*pgs):
     for _ in range(2):

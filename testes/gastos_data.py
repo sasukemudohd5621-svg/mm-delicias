@@ -1,5 +1,5 @@
 """Versão 3.3.0: gastos com data e hora (lançar em outro dia e mudar a data ao editar).
-Uso: python testes/gastos_data.py http://localhost:5058   (servidor em modo de teste, senha *********)"""
+Uso: python testes/gastos_data.py http://localhost:5058   (servidor em modo de teste, senha senha-de-teste)"""
 import sys
 from datetime import datetime, timedelta
 from playwright.sync_api import sync_playwright
@@ -8,7 +8,7 @@ def ok(m): print("OK -", m)
 def entrar(b, nome):
     ctx = b.new_context(viewport={"width": 390, "height": 844}); pg = ctx.new_page(); pg.erros = []
     pg.on("pageerror", lambda e: pg.erros.append(str(e)))
-    pg.goto(URL); pg.fill("#lsenha", "*********"); pg.fill("#lnome", nome); pg.check("#lmanter")
+    pg.goto(URL); pg.fill("#lsenha", "senha-de-teste"); pg.fill("#lnome", nome); pg.check("#lmanter")
     pg.click("#lentrar"); pg.wait_for_timeout(1500)
     if pg.is_visible("#modalSync"): pg.locator("#sbtns button").first.click(); pg.wait_for_timeout(800)
     pg.evaluate("pulsar=async()=>{}")

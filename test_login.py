@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 _dir = tempfile.mkdtemp()
-os.environ.update(DATABASE_URL=f"sqlite:///{_dir}/teste.db", AMBIENTE="dev", SENHA_INICIAL="*********")
+os.environ.update(DATABASE_URL=f"sqlite:///{_dir}/teste.db", AMBIENTE="dev", SENHA_INICIAL="senha-de-teste")
 
 import app as servidor  # noqa: E402
 
@@ -12,7 +12,7 @@ CEL = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/
 PC = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120 Safari/537.36"}
 
 
-def entrar(cli, senha="*********", manter=False, nome="", cab=CEL, ip="1.1.1.1"):
+def entrar(cli, senha="senha-de-teste", manter=False, nome="", cab=CEL, ip="1.1.1.1"):
     return cli.post("/api/login", json={"senha": senha, "manter": manter, "nome": nome},
                     headers={**cab, "X-Forwarded-For": ip})
 
@@ -22,7 +22,7 @@ class TesteLogin(unittest.TestCase):
         with servidor.app.app_context():
             servidor.executa("DELETE FROM sessoes")
             servidor.executa("DELETE FROM tentativas")
-            servidor.cfg_set("senha_hash", servidor.hash_senha("*********"))
+            servidor.cfg_set("senha_hash", servidor.hash_senha("senha-de-teste"))
 
     def cliente(self):
         return servidor.app.test_client()
@@ -90,26 +90,26 @@ class TesteLogin(unittest.TestCase):
         for _ in range(5):
             self.assertEqual(entrar(c, "x").status_code, 401)
         self.assertEqual(entrar(c, "x").status_code, 429)
-        self.assertEqual(entrar(c, "*********").status_code, 429)  # nem a certa entra enquanto bloqueado
-        self.assertEqual(entrar(c, "*********", ip="9.9.9.9").status_code, 200)  # outro IP segue livre
+        self.assertEqual(entrar(c, "senha-de-teste").status_code, 429)  # nem a certa entra enquanto bloqueado
+        self.assertEqual(entrar(c, "senha-de-teste", ip="9.9.9.9").status_code, 200)  # outro IP segue livre
 
     def test_trocar_senha(self):
         a, b = self.cliente(), self.cliente()
         entrar(a)
         entrar(b)
         self.assertEqual(a.post("/api/senha", json={"atual": "errada", "nova": "NovaSenha1"}).status_code, 401)
-        self.assertEqual(a.post("/api/senha", json={"atual": "*********", "nova": "123"}).status_code, 400)
-        self.assertEqual(a.post("/api/senha", json={"atual": "*********", "nova": "NovaSenha1"}).status_code, 200)
+        self.assertEqual(a.post("/api/senha", json={"atual": "senha-de-teste", "nova": "123"}).status_code, 400)
+        self.assertEqual(a.post("/api/senha", json={"atual": "senha-de-teste", "nova": "NovaSenha1"}).status_code, 200)
         self.assertEqual(b.get("/api/eu").status_code, 401)  # outros aparelhos saem
         self.assertEqual(a.get("/api/eu").status_code, 200)
-        self.assertEqual(entrar(self.cliente(), "*********").status_code, 401)
+        self.assertEqual(entrar(self.cliente(), "senha-de-teste").status_code, 401)
         self.assertEqual(entrar(self.cliente(), "NovaSenha1").status_code, 200)
 
     def test_senha_nao_fica_em_texto_no_banco(self):
         with servidor.app.app_context():
             h = servidor.cfg_get("senha_hash")
         self.assertTrue(h.startswith("pbkdf2$"))
-        self.assertNotIn("*********", h)
+        self.assertNotIn("senha-de-teste", h)
 
 
 if __name__ == "__main__":

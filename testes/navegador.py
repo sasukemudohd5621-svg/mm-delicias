@@ -1,5 +1,5 @@
 """Teste no navegador de verdade (Chrome), clicando e digitando como uma pessoa.
-Uso: python testes/navegador.py http://localhost:5058   (servidor ligado com AMBIENTE=dev e senha *********)"""
+Uso: python testes/navegador.py http://localhost:5058   (servidor ligado com AMBIENTE=dev e senha senha-de-teste)"""
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -16,7 +16,7 @@ with sync_playwright() as p:
     erros = []
     pg.on("pageerror", lambda e: erros.append(str(e)))
     pg.goto(URL)
-    pg.fill("#lsenha", "*********"); pg.click("#lentrar"); pg.wait_for_timeout(1500)
+    pg.fill("#lsenha", "senha-de-teste"); pg.click("#lentrar"); pg.wait_for_timeout(1500)
     if pg.is_visible("#modalSync"):
         pg.locator("#sbtns button").first.click(); pg.wait_for_timeout(800)
     pg.evaluate("PRODUTOS=[['Fritos',500,10,1,[],0,0,200],['Lata',700,0,1,[],0,1,0]];guardar('mm_prod',PRODUTOS);renderGrid()")

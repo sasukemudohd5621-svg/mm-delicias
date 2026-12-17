@@ -14,7 +14,7 @@ def chk(cond, msg):
 def entrar(b, nome):
     ctx = b.new_context(viewport={"width": 390, "height": 844}); ctx.add_init_script(RELOGIO)
     pg = ctx.new_page(); pg.erros = []; pg.on("pageerror", lambda e: pg.erros.append(str(e)))
-    pg.goto(URL); pg.fill("#lsenha", "*********"); pg.fill("#lnome", nome); pg.check("#lmanter")
+    pg.goto(URL); pg.fill("#lsenha", "senha-de-teste"); pg.fill("#lnome", nome); pg.check("#lmanter")
     pg.click("#lentrar"); pg.wait_for_timeout(1500)
     if pg.is_visible("#modalSync"): pg.locator("#sbtns button").first.click(); pg.wait_for_timeout(800)
     pg.evaluate("pulsar=async()=>{}")

@@ -1,5 +1,5 @@
 """Versão 3.2.0: fiado pago no cartão (débito/crédito com taxa), abertura e fim do dia no caixa, relatórios.
-Uso: python testes/caixa_relatorios.py http://localhost:5058   (servidor em modo de teste, senha *********)"""
+Uso: python testes/caixa_relatorios.py http://localhost:5058   (servidor em modo de teste, senha senha-de-teste)"""
 import sys, json
 from playwright.sync_api import sync_playwright
 URL = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5000").rstrip("/") + "/"
@@ -7,7 +7,7 @@ def ok(m): print("OK -", m)
 def entrar(b, nome):
     ctx = b.new_context(viewport={"width": 390, "height": 844}, accept_downloads=True); pg = ctx.new_page(); pg.erros = []
     pg.on("pageerror", lambda e: pg.erros.append(str(e)))
-    pg.goto(URL); pg.fill("#lsenha", "*********"); pg.fill("#lnome", nome); pg.check("#lmanter")
+    pg.goto(URL); pg.fill("#lsenha", "senha-de-teste"); pg.fill("#lnome", nome); pg.check("#lmanter")
     pg.click("#lentrar"); pg.wait_for_timeout(1500)
     if pg.is_visible("#modalSync"): pg.locator("#sbtns button").first.click(); pg.wait_for_timeout(800)
     pg.evaluate("pulsar=async()=>{}")

@@ -1,5 +1,5 @@
 // Teste da sincronização: aparelhos simulados (código real do app) conversando com o servidor real.
-// Uso: node testes/sincronizacao.js http://localhost:5058   (servidor em modo de teste, senha *********)
+// Uso: node testes/sincronizacao.js http://localhost:5058   (servidor em modo de teste, senha senha-de-teste)
 const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('path');
 const BASE=process.argv[2]||"http://localhost:5000";
 const html=fs.readFileSync(path.join(__dirname,'..','static','index.html'),'utf8');
@@ -11,7 +11,7 @@ const helpers=[/const p2=[^\n]+/,/function chaveDia\([^\n]+/,/const fmt=[^\n]+/,
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let nIP=0;
 async function login(){
-  const r=await fetch(BASE+"/api/login",{method:"POST",headers:{"Content-Type":"application/json","X-Forwarded-For":"10.9.0."+(++nIP)},body:JSON.stringify({senha:"*********",manter:true,nome:"t"})});
+  const r=await fetch(BASE+"/api/login",{method:"POST",headers:{"Content-Type":"application/json","X-Forwarded-For":"10.9.0."+(++nIP)},body:JSON.stringify({senha:"senha-de-teste",manter:true,nome:"t"})});
   assert.equal(r.status,200);return r.headers.get("set-cookie").split(";")[0];
 }
 async function aparelho(produtos,mem,cookie){ // mem: o "localStorage" (passar o mesmo = reabrir o app no mesmo celular)

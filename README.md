@@ -29,12 +29,12 @@ Defina a senha e ligue (a senha NÃO fica em nenhum arquivo do projeto):
 
 ```bash
 # Windows (PowerShell)
-$env:SENHA_INICIAL="*********"
+$env:SENHA_INICIAL="insira uma senha"
 $env:AMBIENTE="dev"
 python app.py
 
 # Mac/Linux
-SENHA_INICIAL='*********' AMBIENTE=dev python app.py
+SENHA_INICIAL='insira uma senha' AMBIENTE=dev python app.py
 ```
 
 Deixe essa janela aberta e abra **http://localhost:5000** no navegador.
@@ -102,6 +102,8 @@ ficar Live. Em cada atualização que eu entregar, o `changelog.json` já vai co
 
 Rodam contra um servidor em modo de teste no seu computador (nunca contra o Render: os testes criam e
 apagam dados). Os de navegador precisam do Playwright (`pip install playwright` e `playwright install chromium`).
+Os testes usam a senha falsa `senha-de-teste`, que não é a senha do app: ligue o servidor de teste com
+`SENHA_INICIAL='senha-de-teste' AMBIENTE=dev`. A senha de verdade fica só no Render e, no banco, como hash.
 
 - `python -m unittest -v`: servidor (login e sincronização)
 - `node testes/sincronizacao.js http://localhost:5000`: sincronização entre aparelhos, sem internet, formato antigo
